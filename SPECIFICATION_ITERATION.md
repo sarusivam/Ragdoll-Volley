@@ -66,7 +66,74 @@ Implement in order. The acceptance checks are internal targets. The [quality gui
 5. **Give players a reason to return.** In [tournament.js](tournament.js) and [locker.js](locker.js), save a versioned checkpoint between rounds with cup, wins, selected kit and opponent order. Add Continue Cup and a personal best per difficulty. Recover safely from malformed data, clear finished runs and preserve existing wardrobe keys. Keep all claimed kits. Test reload after a semifinal and after elimination.
 6. **Run a small playtest.** With five new players, record time to first return, where they miss a cue, whether they understand power timing and whether they start a second match unprompted. Aim for four of five returning a serve without help and three choosing another match. Treat these as usability signals only. Fix the most common obstacle and repeat.
 
-## 4. P2 — measure Basic Launch and prepare Full Launch
+## 4. Four-phase development roadmap
+
+The following items are proposed designs and internal quality targets. CrazyGames evaluates the submitted game. Completing this list cannot guarantee acceptance. Use the [quality guidelines](https://docs.crazygames.com/requirements/quality/) to review clarity, originality and polish alongside the [mandatory gameplay checks](https://docs.crazygames.com/requirements/gameplay/).
+
+**Recommended first candidate** — finish Phase 1, the fast start and results flow in Phase 2, then the desktop checks in Phase 4. Use Section 3 for implementation details and playtesting. Ship optional systems only when they improve the tested experience. Keep unfinished modes and unavailable buttons out of the release menu.
+
+### Phase 1 — Make the court and menus feel finished
+
+**Visual direction.** Keep the hand-drawn beach-sport look. Use dark teal outlines, cream panels, orange for primary actions and cool blue for the opposing side. Use the existing illustrated players and actual jersey art throughout. Reserve the display typeface for titles. Use clear numerals and short labels for live information.
+
+| Screen | Work to implement | Acceptance check |
+| --- | --- | --- |
+| Home | Put Quick Match first, followed by 2 Player and the solo modes. Show the selected athlete beside the logo. Keep Kit Shop, Tutorial and Settings one action away. Dim the demo and reduce movement behind text. | The main action is visible at 821×462. Keyboard focus follows visual order. No intro blocks play. |
+| Setup and court selection | Show both players’ outfits, names and controls. Use one preview per court, a clear selected state and a persistent Start button. Remember the last difficulty and court. | A player can change a kit, go back and return without losing edits. Long names fit and identical shirts still have distinct side markers. |
+| Match intro | Show the two athletes, court and control hints. Make the existing versus animation skippable. Bypass it for Quick Match and rematches. | Skipping starts one serve. The skip key cannot trigger a jump or shot. |
+| Scoreboard | Keep large scores central. Add compact names, jersey swatches, a serve marker and a first-to target. Collapse names first if space runs out. | A high lob stays visible. Side identity survives grayscale, identical kits and maximum zoom. |
+| Pause and settings | Add Resume, Restart, Controls, Sound and Home. Provide mute, volume, reduced motion and a way to disable screen shake. Restore focus on close. | Keyboard-only users can reach and leave every control. Resuming never advances a frozen rally. |
+| Tournament | Highlight the next opponent, completed rounds and current kit. Animate advancement once. Offer Continue Cup, then a trophy presentation or a clear retry after defeat. | Reloading cannot duplicate a win, reward or celebration. The entire route remains readable at the smallest frame. |
+| Results | Show the winning athlete, score, longest rally and best save. Make Rematch the primary action for casual games and Next Round the primary action for a surviving cup player. | The result remains until a choice is made. One action starts the next match with the correct rules. |
+
+**Gameplay feedback** — implement in [physics.js](physics.js), [art.js](art.js) and [audio.js](audio.js). Derive feedback from resolved gameplay events so sound, visuals and statistics agree.
+
+- [ ] Give regular contact, a diving save and a powered spike distinct sounds and silhouettes. Use short sand bursts, a small impact flash and a brief trail. Keep effects behind the ball and cap simultaneous particles.
+- [ ] Show power readiness with a filling arc and an icon. Award a perfect-hit flourish for a successful power contact within 80 ms of pressing power. Tune this proposed window in playtests. Keep existing shot strength and the wider power window intact.
+- [ ] Count a rally when a return crosses the net after a new contact. Ignore repeated limb collisions, net rebounds without a new touch and serves. Show the live counter from three returns and celebrate milestones at five and ten. Reset on the next serve.
+- [ ] Prototype a slow-motion highlight for a diving scoop within one ball diameter of the floor. Prefer a short post-point replay using buffered poses, with a Skip action. Never change live timing, replay input or count a second point. Disable it with reduced motion.
+- [ ] Add recovery poses, a team-color point burst, a match-winning celebration and a stronger cup finale. Avoid repeated flashing. Keep the next serve and score readable throughout.
+- [ ] Tune Easy bots to give beginners returnable balls, with visible movement before a shot. Keep higher difficulties challenging under the same movement and cooldown rules. Test corner serves, net stalls and long exchanges on every court.
+
+**Exit check.** Record a clean sequence of a low save, set, spike and celebration at the smallest desktop frame. A new viewer should be able to identify the ball, winner and reason for the point without sound. Repeat with reduced motion and both players in matching kits.
+
+### Phase 2 — Make a second match worth starting
+
+- [ ] **Quick Match.** First to five, Easy bot, Beach, saved outfit and immediate control. Let both sides use the same rules. Preserve first to ten in Classic, local play and existing cups. Move the score target into match configuration. Test 4–4, 9–9, rematch and switching modes.
+- [ ] **Career statistics.** Save wins, losses, best rally, successful dives, powered winners and cups by difficulty. Separate solo and shared-keyboard records. Exclude the demo, tutorial, training and abandoned games from competitive totals.
+- [ ] **Achievements.** Start with First Save, Ten Returns and Cup Champion. Show the exact goal, current progress and one-time award. Queue notices until a point ends. Replay and reload must never award twice.
+- [ ] **Daily challenges.** Rotate optional goals such as five successful dives or one completed Quick Match. Use a date-based challenge ID and show the reset time. Count progress across eligible matches. Missing a day costs nothing. Test midnight during a match, offline reload and repeated claims.
+- [ ] **Coins and jerseys.** Prototype earned-only cosmetic coins after the replay loop tests well. For a first balance test, award 10 for completing a match and 5 extra for winning. Price the first new shirt at 30. Give clear receipts and previews. Common, Rare and Legendary labels indicate design complexity only. Avoid random purchases, paid currency and gameplay advantages.
+- [ ] **Protect existing players.** Keep all 18 current kits available on existing terms. Apply prices only to future designs. Add locker filters for Owned, Available and Equipped. Preserve both selections, names, skin tones and hair. New saves should include a schema version and a unique result ID for each completed match. Save rewards and the processed ID together. Test an old profile, corrupt data, disabled storage and two rapid rematch clicks.
+
+**Exit check.** Complete the Section 3 playtest before adding an economy. A player must be able to start, finish and replay without opening the shop or claiming anything. Keep any reward system that fails duplicate-award or save-migration tests out of the candidate.
+
+### Phase 3 — Expand variety after the core loop works
+
+Build one prototype at a time. Start with Endless Rally because it can reuse Training. Each mode needs a visible objective, an end condition, a restart action and separate records.
+
+| Mode | Proposed rules | Test before enabling |
+| --- | --- | --- |
+| Endless Rally | Reuse the solo return court. Count successful returns over the net until the first miss. Display a personal best and instant retry. | The reflective floor cannot score on its own. Reset streaks exactly once. |
+| Survival | Face increasingly skilled bots in first-to-three rounds. A loss ends the run. Show the next opponent and best streak. | Difficulty stops at Elite. Reset effects between rounds and prevent skipped opponents. |
+| Chaos Mode | Announce one random modifier before each serve. Allow a normal-rules rematch. Keep results separate from Classic. | Seed the modifier sequence in tests. Both sides receive equal warning and effects expire on point, retry and exit. |
+| Championship | Extend the existing four cups into a season with standings, a final and resumable progress. Keep individual cups playable. | Reload at every round boundary. Resolve ties deterministically and award the season once. |
+
+- [ ] **New pickups.** Try a brief magnetic pull toward the eligible athlete, a single enhanced jump and a heavy ball with a steeper descent. Start in Chaos only. Show an icon, duration and affected side. Cap forces, respect court boundaries and prevent incompatible stacking. Remove any effect that makes a legal return impossible.
+- [ ] **Courts and weather.** Prototype a floodlit rooftop and a tropical rain court. Use distant silhouettes, small animated details and distinct ambient audio. Keep cosmetic rain out of the ball path. Restrict wind that changes trajectories to Chaos, with a direction arrow before the serve.
+- [ ] **Performance budget.** Cache static court layers, reuse effect buffers and limit replay history. Compare frame times and memory against the same baseline rally on a 4 GB Chromebook. Cut effects before reducing input responsiveness. Remove or hide prototypes that fail QA.
+
+### Phase 4 — Package, test and release
+
+1. Freeze a desktop candidate and run every Section 2 check on that exact archive. Track each finding with browser, frame size, reproduction steps, expected result, actual result and retest outcome.
+2. Fix crashes, blocked controls, lost saves, scoring errors, unreadable UI and missing assets before visual extras. Repeat the first-session playtest after any change to controls or onboarding.
+3. Capture final covers and videos from the shipping version. Show only features that players can actually use. Check the title, controls, media crops and first playable frame inside the portal.
+4. Submit the desktop candidate for Basic Launch after sign-off. Track feedback using Section 5. Prepare Full Launch integration when applicable.
+5. Treat touch as a separate release track. Prototype a left thumb movement pad and right thumb jump, dive and power buttons. Support simultaneous touches, handedness, safe areas and touch cancellation. Verify on real phones and tablets. Advertise only supported devices and modes.
+
+**Definition of ready.** Keep a release record with the tested commit, archive size, QA evidence, media links and outstanding issues. A release is ready for review when every required check passes, the core loop works without intervention and the listing accurately represents gameplay. Platform approval remains CrazyGames’ decision.
+
+## 5. P2 — measure Basic Launch and prepare Full Launch
 
 - [ ] Use the [launch guide](https://docs.crazygames.com/resources/basic-launch-metrics/) and [current process](https://docs.crazygames.com/). For launches starting now, review click-through rate, gameplay conversion, average playtime and retention. The test runs at least seven days and 500 plays, ending at day 21 if traffic remains below 500. Compare with portal benchmarks. There is no guaranteed acceptance score.
 - [ ] If clicks lag, test a clearer cover. If starts lag, examine loading and the first feed. If sessions are short, review early bot difficulty and rematches. If return visits lag, test cup continuation. Change one major variable per iteration and record build, dates, sample and outcome.
