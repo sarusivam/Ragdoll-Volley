@@ -7,8 +7,13 @@ export function renderer(canvas, court = "beach") {
   bg.height = H * 2;
   let c = bg.getContext("2d");
   c.scale(2, 2);
+  let paths;
   const path = (d, color, stroke, width = 1) => {
-    const p = new Path2D(d);
+    let p = paths?.get(d);
+    if (!p) {
+      p = new Path2D(d);
+      if (paths && paths.size < 256) paths.set(d, p);
+    }
     if (color) {
       c.fillStyle = color;
       c.fill(p);
@@ -200,6 +205,8 @@ export function renderer(canvas, court = "beach") {
   }
   path("M0 433 L110 372 H1090 L1200 433Z", null, "#fff7d9", 3);
   path("M600 373 L600 433", null, "#fff7d9", 2);
+  // Cache repeated court and player paths after the one-time scenery pass.
+  paths = new Map();
   const drawNet = () => {
     rect(594, T.netTop, 12, 138, "#907b54");
     for (let y = T.netTop + 4; y < 416; y += 9) {
@@ -212,6 +219,33 @@ export function renderer(canvas, court = "beach") {
   function jerseyPrint(kit) {
     const ink = kit.trim;
     switch (kit.pattern) {
+      case "peaks":
+        path("M-14 15V5l8 -12 5 8 6 -14 9 18v10Z",ink);
+        path("M0 -2l5 -11 5 10 -5 -4Z","#95e6ff"); break;
+      case "tiger":
+        path("M-14 -15L-2 -9l-12 -1Z M14 -16L2 -7l12 -4Z M-14 -4L-4 2l-10 -1Z M14 -6L3 2l11 -3Z M-14 8L-3 15l-11 -2Z M14 7L3 15l11 -3Z",ink); break;
+      case "stars":
+        for (const x of [-10,0,10]) {
+          c.save(); c.translate(x,x ? -12 : 12);
+          path("M0 -5L1 -1H5L2 1L3 5L0 3L-3 5L-2 1L-5 -1H-1Z",ink);
+          c.restore();
+        }
+        break;
+      case "racing":
+        rect(-12,-18,5,35,ink); rect(-5,-18,2,35,"#fff"); rect(9,-18,3,35,ink); break;
+      case "diamonds":
+        for (const y of [-10,11]) for (const x of [-10,0,10]) {
+          c.save(); c.translate(x,y); path("M0 -5L4 0 0 5 -4 0Z",ink); c.restore();
+        }
+        break;
+      case "pixel":
+        path("M-14 15V-5h5v5h5v9h7V5h5V-3h6v18Z M-12 -15h5v5h-5Z M3 -11h5v5H3Z",ink); break;
+      case "dots":
+        for (let y=-12;y<=12;y+=8) for (let x=-10;x<=10;x+=10) oval(x,y,2.6,2.6,ink);
+        break;
+      case "split":
+        path("M-14 15L14 -15V15Z",ink);
+        path("M-14 9L9 -16M-9 16L14 -9",null,kit.shorts,2); break;
       case "stripe":
         rect(-12,-17,4,30,ink); rect(8,-17,4,30,ink); break;
       case "hoop": rect(-14,-4,28,7,ink); break;

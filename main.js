@@ -5,10 +5,10 @@ import { courtAudio } from "./audio.js";
 import { cupPoster } from "./cup-art.js";
 import { botController } from "./bot.js";
 import { cups, rounds, homeKits, createCup, finishRound } from "./tournament.js";
-import { duo, appearance, appearancePickers, playerName, shopPanel, setupPanel, showVersus } from "./locker.js";
+import { roster, duo, appearance, appearancePickers, playerName, shopPanel, setupPanel, showVersus } from "./locker.js";
 const versus = document.querySelector("#versus");
 let introTimer;
-let cup = createCup(0), kitIndex = 0;
+let cup = createCup(0), cupKit = duo[0].kit;
 const coach = document.querySelector("#coach");
 const skip = document.querySelector("#skip-lesson");
 const finish = document.querySelector("#finish-lesson");
@@ -143,8 +143,8 @@ function start(mode, difficulty = "normal") {
   versus.hidden = true;
   home.inert = false;
   const demo = mode === "demo";
-  const kits = mode === "tournament" ? [appearance(duo[0], homeKits[kitIndex]), cup.opponents[cup.wins]] :
-    mode === "local" ? duo.map(p => appearance(p)) : mode === "tutorial" ? [appearance(duo[0])] : [];
+  const kits = mode === "tournament" ? [appearance(duo[0], cupKit), cup.opponents[cup.wins]] :
+    mode === "local" ? duo.map(p => appearance(p)) : demo ? [] : [appearance(duo[0])];
   g = new Game(demo ? undefined : sound.play, mode, kits);
   if (mode === "local") g.names = duo.map((_, i) => playerName(i));
   bots = [demo ? botController(0, difficulty) : null,
@@ -190,13 +190,18 @@ function tournamentPanel() {
     card.append(canvas, text);
     return card;
   };
-  const player = portrait(appearance(duo[0], homeKits[kitIndex]), "You · " + homeKits[kitIndex].name, "entrant");
+  const player = portrait(appearance(duo[0], cupKit), "You · " + cupKit.name, "entrant");
   if (cup.wins === 0 && cup.status === "ready") {
     const change = document.createElement("button");
     change.textContent = "Change kit";
     change.className = "kit-switch";
-    change.onclick = () => { kitIndex = (kitIndex + 1) % homeKits.length; showPanel("tournament"); };
-    player.append(change, appearancePickers(duo[0], () => draw.portrait(player.querySelector("canvas"), appearance(duo[0], homeKits[kitIndex])), "Your"));
+    const kits = roster();
+    change.onclick = () => {
+      cupKit = kits[(kits.indexOf(cupKit) + 1) % kits.length];
+      draw.portrait(player.querySelector("canvas"), appearance(duo[0], cupKit));
+      player.querySelector("figcaption").textContent = "You · " + cupKit.name;
+    };
+    player.append(change, appearancePickers(duo[0], () => draw.portrait(player.querySelector("canvas"), appearance(duo[0], cupKit)), "Your"));
   }
   route.append(player);
   cup.opponents.forEach((kit, i) => {
@@ -232,6 +237,7 @@ function tournamentPanel() {
 
 function showPanel(name) {
   panel = name;
+  dialog.classList.toggle("shop", name === "shop");
   dialog.classList.toggle("map-panel", name === "maps" || name === "cups" || name === "solo");
   dialog.classList.toggle("solo-gallery", name === "solo");
   document.querySelector("#map-close").setAttribute("aria-label", "Close menu");
@@ -276,6 +282,7 @@ function showPanel(name) {
       ["Training", "training", () => chooseMap("solo", () => start("training"))],
       ["Tournament", "tournament", () => {
         if (cup.status === "playing") cup = createCup(cup.tier);
+        if (!cup.wins) cupKit = duo[0].kit;
         showPanel("cups");
       }],
     ];

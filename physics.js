@@ -177,7 +177,7 @@ export class Game {
     const world = this.engine.world;
     for (const obj of [
       ...Composite.allConstraints(world),
-      ...Composite.allBodies(world).filter((b) => !b.isStatic),
+      ...Composite.allBodies(world).filter((b) => !b.isStatic || b === this.ball),
     ])
       Composite.remove(world, obj);
     Engine.clear(this.engine);

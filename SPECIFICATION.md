@@ -26,7 +26,7 @@ The project uses JavaScript ES modules, Vite 6, Matter.js 0.20.0, Canvas 2D, HTM
 - **1 Player → Classic Match** opens the map cards with Easy, Normal and Hard difficulty choices. The human controls the left athlete. The computer controls the right.
 - **1 Player → Training** uses a solo court. The reflective right floor lifts the ball over the net and returns it. A left-side miss resets the serve without scoring.
 - **1 Player → Tournament** shows four unlocked illustrated cups. City, State, Country and International use Easy, Normal, Hard and Elite respectively. Each cup has a fixed quarterfinal, semifinal and final opponent. Three wins take the cup. A loss eliminates the player. Each round draws a random map and bypasses the picker. After the victory screen, the result returns to the bracket. Tournament progress is in memory.
-- **Kit Shop** displays ten shirt-and-shorts sets including Black Gold. Three starter kits and seven free claims are available in local play. Tournament uses the starter kit selector and twelve distinct rivals. Skin tone and hair color are independent of kit selection.
+- **Kit Shop** offers 18 sets. Select a player and equip one of three starter kits or claim and equip any of 15 free designs. Player 1 wears the selected kit in Classic, Training and Tutorial. Tournament allows a separate choice from all owned kits before the first round. Skin tone and hair color are independent of kit selection.
 - **Settings** adjusts sound volume. Back navigates within menus. Escape exits a match to the home screen, backs out of a dialog, skips the tutorial or cancels the versus intro according to context.
 
 ## Controls

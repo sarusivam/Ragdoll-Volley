@@ -1,6 +1,14 @@
 import { homeKits } from "./tournament.js";
 
 const specials = [
+  { name: "Frost Peak", number: "12", shirt: "#effaff", trim: "#2562d4", shorts: "#173673", pattern: "peaks" },
+  { name: "Tiger Club", number: "88", shirt: "#ff9428", trim: "#2b2330", shorts: "#312837", pattern: "tiger" },
+  { name: "Night Sky", number: "09", shirt: "#222052", trim: "#f8ce62", shorts: "#443386", pattern: "stars" },
+  { name: "Mint Rally", number: "35", shirt: "#86f1bc", trim: "#006754", shorts: "#075448", pattern: "racing" },
+  { name: "Red Ace", number: "07", shirt: "#d52c39", trim: "#fff4cf", shorts: "#352b42", pattern: "diamonds" },
+  { name: "Blue Pixel", number: "64", shirt: "#2449b1", trim: "#44edff", shorts: "#12265f", pattern: "pixel" },
+  { name: "Lemon Drop", number: "53", shirt: "#ffe541", trim: "#753097", shorts: "#532072", pattern: "dots" },
+  { name: "Miami Vice", number: "96", shirt: "#fc5f9c", trim: "#92fff1", shorts: "#143459", pattern: "split" },
   { name: "Solar Flare", shorts: "#693435", number: "27", shirt: "#a94e36", trim: "#ffce57", skin: "#724a38", hair: "#302927", pattern: "sunburst" },
   { name: "Deep Current", shorts: "#202e54", number: "33", shirt: "#304a83", trim: "#82ebda", skin: "#d3a077", hair: "#51382d", pattern: "current" },
   { name: "Pink Sands", shorts: "#713651", number: "44", shirt: "#bd567f", trim: "#ffdfae", skin: "#a66c54", hair: "#4b3340", pattern: "doubleHoop" },
@@ -17,7 +25,7 @@ function save(key, value) {
 }
 const stored = read("volley-wardrobe", []);
 const owned = new Set(Array.isArray(stored) ? stored : []);
-const roster = () => [...homeKits, ...specials.filter(kit => owned.has(kit.name))];
+export const roster = () => [...homeKits, ...specials.filter(kit => owned.has(kit.name))];
 const profiles = read("volley-duo", []);
 const tones = ["#f3c8a5", "#e6ad86", "#d3a077", "#bf805a", "#a66c54", "#86543e", "#724a38", "#50372e"];
 export const duo = [0, 1].map(i => {
@@ -75,32 +83,58 @@ function picture(draw, kit, side = 0) {
   return canvas;
 }
 export function shopPanel(root, draw) {
+  const bar = document.createElement("div");
+  bar.className = "shop-bar";
+  const count = document.createElement("span");
+  count.setAttribute("role", "status");
   const shelf = document.createElement("div");
   shelf.className = "shop-grid";
-  for (const kit of [...homeKits, ...specials]) {
+  let side = 0;
+  const tabs = duo.map((_, i) => {
+    const tab = document.createElement("button");
+    tab.textContent = "Player " + (i + 1);
+    tab.onclick = () => { side = i; refresh(); };
+    return tab;
+  });
+  bar.append(...tabs, count);
+  const kits = [...specials, ...homeKits];
+  const actions = kits.map(kit => {
     const card = document.createElement("article");
     card.className = "shop-card";
     card.style.setProperty("--swatch", kit.shirt);
     const name = document.createElement("h3");
     name.textContent = kit.name;
-    const action = document.createElement("button");
-    const refresh = () => {
-      action.disabled = homeKits.includes(kit) || owned.has(kit.name);
-      action.textContent = action.disabled ? "In locker ✓" : "Claim free";
-    };
-    action.onclick = () => {
-      owned.add(kit.name);
-      save("volley-wardrobe", [...owned]);
-      refresh();
-    };
-    refresh();
     const shirt = document.createElement("canvas");
     shirt.width = shirt.height = 240;
+    shirt.setAttribute("aria-hidden", "true");
     draw.uniform(shirt, kit);
+    const action = document.createElement("button");
+    action.onclick = () => {
+      if (!homeKits.includes(kit) && !owned.has(kit.name)) {
+        owned.add(kit.name);
+        save("volley-wardrobe", [...owned]);
+      }
+      duo[side].kit = kit;
+      remember();
+      refresh();
+    };
     card.append(shirt, name, action);
     shelf.append(card);
+    return action;
+  });
+  function refresh() {
+    tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === side)));
+    const unlocked = roster();
+    count.textContent = unlocked.length + " / " + kits.length + " owned";
+    actions.forEach((action, i) => {
+      const kit = kits[i];
+      action.disabled = duo[side].kit === kit;
+      action.textContent = action.disabled ? "Equipped ✓" : unlocked.includes(kit) ? "Equip" : "Equip free";
+      action.setAttribute("aria-label", action.textContent + " " + kit.name + " #" + kit.number);
+    });
   }
-  root.append(shelf);
+  refresh();
+  root.append(bar, shelf);
 }
 export function setupPanel(root, draw, onStart) {
   const cards = document.createElement("div");
@@ -117,8 +151,10 @@ export function setupPanel(root, draw, onStart) {
     input.placeholder = "Player " + (i + 1);
     input.oninput = () => { p.name = input.value; remember(); };
     label.append(input);
+    const preview = picture(draw, appearance(p), i);
+    card.querySelector(".kit-art").append(preview);
     const refresh = () => {
-      card.querySelector(".kit-art").replaceChildren(picture(draw, appearance(p), i));
+      draw.portrait(preview, appearance(p), true, i);
       card.querySelector("b").textContent = p.kit.name;
     };
     card.querySelectorAll("button").forEach((btn, j) => {
@@ -130,7 +166,7 @@ export function setupPanel(root, draw, onStart) {
       };
     });
     card.append(appearancePickers(p, refresh, "Player " + (i + 1)));
-    refresh();
+    card.querySelector("b").textContent = p.kit.name;
     cards.append(card);
   });
   const play = document.createElement("button");

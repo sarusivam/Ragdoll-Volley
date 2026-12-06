@@ -44,3 +44,21 @@ test("power lesson gives timing feedback and accepts one tap during slow motion"
   for (let i=0; i<30; i++) lesson.step({});
   assert.equal(lesson.state, "success");
 });
+
+test("a wrong-way left dive leaves no frozen ball blocking the retry", () => {
+  const game = new Game(undefined, "tutorial");
+  const lesson = new Tutorial(game);
+  lesson.index = 4;
+  lesson.prepare();
+  function waitForRing() {
+    for (let i = 0; i < 600 && lesson.state !== "prompt"; i++) lesson.step({});
+    assert.equal(lesson.state, "prompt");
+  }
+  waitForRing();
+  lesson.step({move: 1, dive: true});
+  assert.equal(lesson.state, "retry");
+  waitForRing();
+  lesson.step({move: -1, dive: true});
+  for (let i = 0; i < 80 && lesson.state === "attempt"; i++) lesson.step({});
+  assert.equal(lesson.state, "success");
+});

@@ -41,7 +41,7 @@ canvas {
 }
 
 [hidden], .at-home .scoreboard, .training .scoreboard { display: none; }
-.at-home canvas { filter: saturate(.62) brightness(.81); }
+.at-home > canvas { filter: saturate(.62) brightness(.81); }
 #home {
   position: fixed; inset: 0; display: grid; place-items: center;
   background: linear-gradient(180deg,#324f4b29,#344e4920 55%,#344e492e);
@@ -154,10 +154,8 @@ dialog.locker { width: min(600px,94vw); background: linear-gradient(160deg,#fff9
 .kit-choice { display: flex; align-items: center; justify-content: space-between; gap: 3px; padding: 0 8px 9px; font-size: 13px; }
 .kit-choice button { font-size: 21px; padding: 0 8px; box-shadow: none; }
 .locker .cup-start { margin-top: 8px; }
-.shop-card canvas { background-color: var(--swatch); }
 .shop-card h3 { font: bold italic clamp(15px,2.2vw,24px) Georgia; margin: 9px 0; }
 .shop-card button { font-size: 13px; padding: 6px; margin-bottom: 10px; box-shadow: none; }
-.shop-card button:disabled { opacity: .65; }
 #versus { position: fixed; inset: 0; z-index: 8; display: flex; overflow: hidden; background: #243d3c; }
 #versus[hidden] { display: none; }
 .vs-side { --light: #ffd496; --base: #ed9058; --deep: #994331;
@@ -187,7 +185,6 @@ dialog.locker { width: min(600px,94vw); background: linear-gradient(160deg,#fff9
 .skin-picker button { width: 21px; height: 21px; min-width: 0; padding: 0; background: var(--tone); border: 1px solid #46392770; border-radius: 50%; box-shadow: none; }
 .skin-picker button[aria-pressed=true] { outline: 2px solid #254b40; outline-offset: 1px; }
 .skin-picker button:focus-visible { outline: 3px dashed #295a84; }
-.shop-card canvas { background-color: #e4dbc2; height: clamp(76px,15vh,130px); }
 
 #map-close { display: none; }
 dialog.map-panel {
@@ -305,4 +302,30 @@ dialog.map-panel #back, .map-panel #map-close {
 }
 @media(max-aspect-ratio:1/1) {
   .lesson-card { top: 13%; width: 86%; left: 50%; }
+}
+
+/* Keep player selection and navigation visible while browsing the collection. */
+dialog.shop { width: min(840px,96vw); padding: 16px; overflow: hidden; }
+.shop h2 { margin-bottom: 10px; }
+.shop #map-close { display: block; position: absolute; right: 14px; top: 12px; padding: 3px 10px; background: #ffbe89; }
+.shop #back { display: none; }
+.shop-bar { display: flex; align-items: center; gap: 5px; background: #23483f; padding: 5px; border-radius: 13px; }
+.shop-bar button { background: transparent; color: #fff6d9; box-shadow: none; border: none; padding: 9px 14px; font-size: 15px; border-radius: 9px; }
+.shop-bar [aria-pressed=true] { background: #ffc07b; color: #203e37; }
+.shop-bar span { margin-left: auto; padding-right: 9px; color: #fff6d9; font-size: 13px; font-variant-numeric: tabular-nums; }
+.shop-grid { grid-auto-rows: max-content; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 13px; overflow-y: auto; max-height: calc(90dvh - 150px); padding: 4px 7px 8px 3px; scrollbar-color: #487566 transparent; }
+.shop-card canvas { height: clamp(92px,16vh,150px); background-color: color-mix(in srgb,var(--swatch) 24%,#fff8e7); }
+.shop-card h3 { font-size: clamp(16px,2vw,21px); }
+.shop-card button { width: 85%; background: #c6efdc; }
+.shop-card button:hover { background: #ffcf92; }
+.shop-card button:disabled { background: #23483f; color: white; cursor: default; }
+.shop-card:has(:disabled) { border-color: #23483f; background: #ffcc87; }
+.shop-card button:focus-visible, .kit-choice button:focus-visible { outline-color: #12609d; }
+.home-content nav button:hover { filter: brightness(1.08); }
+@media(max-width:700px) { .shop-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media(max-width:520px) {
+  dialog.shop { padding: 12px 8px; }
+  .shop-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .shop-bar button { font-size: 13px; padding: 9px; }
+  .shop-bar span { font-size: 12px; padding-right: 3px; }
 }
