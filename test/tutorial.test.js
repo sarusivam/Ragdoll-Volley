@@ -102,3 +102,24 @@ test("the pickup feed retries closer after a miss and activates Growth on a real
   assert.equal(game.engine.timing.timestamp, time);
   assert.equal(game.players[0].growthMs, growth);
 });
+
+test("touch tutorial accepts a dive release with no held movement in both directions", () => {
+  const game = new Game(undefined, "tutorial");
+  const lesson = new Tutorial(game, true, true);
+  for (let i = 0; i < 300 && lesson.opening; i++)
+    lesson.step({ move: i < 32 ? 1 : 0 });
+  assert.equal(lesson.index, 2);
+  lesson.step({ move: 0, jump: true });
+  for (let i = 0; i < 300 && lesson.index === 2; i++) lesson.step({ move: 0 });
+  assert.equal(lesson.index, 3);
+
+  for (const direction of [1, -1]) {
+    const index = lesson.index;
+    for (let i = 0; i < 300 && !lesson.hitNow; i++) lesson.step({ move: 0 });
+    assert.ok(lesson.hitNow);
+    for (let i = 0; i < 10; i++) lesson.step({ move: direction });
+    lesson.step({ move: 0, dive: true, diveDirection: direction });
+    for (let i = 0; i < 300 && lesson.index === index; i++) lesson.step({ move: 0 });
+    assert.equal(lesson.index, index + 1);
+  }
+});

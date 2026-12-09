@@ -1,8 +1,8 @@
 # Ragdoll Volley
 
-Phase 3 handoff · 9 December 2026
+Mobile and tablet gameplay · 9 December 2026
 
-Ragdoll Volley is a desktop browser volleyball game for one player or two people sharing a keyboard. Automatic contact makes the first return approachable. Reading a low ball, diving to save it, setting it and timing a power shot are the core skills. Beach, Moon, City and Rooftop share one physics model. Tropical Rain also uses that model.
+Ragdoll Volley is a browser volleyball game for one player or two people sharing a device. It supports touch and keyboard controls. Automatic contact makes the first return approachable. Reading a low ball, diving to save it, setting it and timing a power shot are the core skills. Beach, Moon, City and Rooftop share one physics model. Tropical Rain also uses that model.
 
 ## Run and verify
 
@@ -23,10 +23,10 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 
 ## Player paths
 
-- **First visit** starts a single interactive Beach feed. Move with A/D and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive, power and pickup lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
+- **First visit** starts a single interactive Beach feed. Move with A/D or the joystick and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive, power and pickup lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
 - **Home** gives Quick Match top billing and shows the first player's actual outfit and places the current coin balance beside the sound control. The dimmed and muted background demo uses bots and skips pickups, scoring, trails and celebrations.
 - **Quick Match** starts in one action with the saved Player 1 outfit and plays first to five. It draws an eligible court at random for each new match and rematch, skipping the last Quick court when alternatives exist. Change Court overrides the draw for one match without affecting the shared manual court preference. The adaptive bot starts each match at the saved estimate.
-- **2 Player** opens court selection directly. Confirm the court to see a short illustrated matchup with both saved profiles, then play first to 10. Enter or Skip starts the serve immediately. Reduced motion presents a static matchup.
+- **2 Player** opens court selection directly. Confirm the court to see a short illustrated matchup with both saved profiles, then play first to 10. Enter or Skip starts the serve sequence immediately. Reduced motion presents a static matchup.
 - **1 Player → Classic Match** lets the player select Easy, Normal or Hard and confirm a court. First to 10 wins. The last manually selected court and Classic difficulty persist.
 - **1 Player → Endless Rally → Free Play** drops straight into movement and automatic contact. When the ball touches either side of the floor it disappears. One new ball drops near the athlete after 360 ms while the player retains control. The session ends when the player leaves and earns no records or progression.
 - **1 Player → Endless Rally → Start Run** starts on the selected court. The mode menu and run results show the five highest positive completed streaks on this browser. Existing personal bests carry over. Keep returning the ball until you miss. A fresh resolved contact scores once when the ball crosses the net toward the reflective side. Opening feeds, passive reflections, net rebounds without a new touch and overlapping limb contacts add nothing. The first home-side miss ends the run. Results shows the final streak and personal best, and Retry starts a fresh run immediately. Endless Rally uses a 340 ms feed delay and a 260 ms miss transition.
@@ -34,7 +34,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 - **Kit Shop** starts fresh lockers with Sunset and Lagoon. Existing lockers keep their original starter entitlements, owned designs and player outfits. Illustrated player tabs open each side’s equipped profile. Appearance edits the player name, skin tone, and hair color with a live preview. Names and appearance save independently for each player. Owned and Available groups organize the collection, and Available jerseys sort by price. Cards identify designs by their artwork, with accessible jersey numbers. Equipped status appears on the selected player’s kit card and preview. Buying unlocks a kit for both players. Equipping is a separate action.
 - **Tutorial** starts with a short live feed, then presents jumping, directional saves and power timing. A forgiving live-ball lesson teaches collection by returning the ball into the Growth sticker. A miss brings a closer feed and a short hint. One collection activates Growth and opens a paused guide showing Growth, Double Jump, Speed and Power Boost together. The guide stays open until Next starts one Quick Match with fresh input and a regular serve. The lesson timing ring and the wrong-direction, too-early and too-late retries remain.
 - **Progression** opens on Achievements from Home. Daily Challenge follows Achievements in the navigation. Solo and 1v1 show mode, difficulty and player-side records. Achievements shows illustrated cards with a dedicated status row, goal and progress where applicable. Earned rewards have a green claim button with the coin amount inside the card footer. Claimed rewards show a persistent Claimed state. Cards open by mouse or keyboard. The detail view has the full goal and progress. Back and Escape return focus to the selected card.
-- **Settings** groups volume and mute under Sound, places reduced motion and screen shake under Display, and lets players rebind both sets of controls and Pause. Bindings are stored locally and can be reset to defaults. Duplicate assignments are rejected. Escape remains available for pausing and canceling a key change. Reduced motion defaults to the browser preference until explicitly set.
+- **Settings** groups volume and mute under Sound, places reduced motion and screen shake under Display, and lets players rebind both sets of keyboard controls and Pause. On touch devices, Touch Controls previews and saves the position of the solo joystick. Bindings are stored locally and can be reset to defaults. Duplicate assignments are rejected. Escape remains available for pausing and canceling a key change. Reduced motion defaults to the browser preference until explicitly set.
 
 ## Phase 3 modes
 
@@ -56,6 +56,36 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 | Skip versus | Enter or Skip button | Enter or Skip button |
 
 Input uses physical `KeyboardEvent.code`. Movement uses held keys. Jump, dive and power use one action per press. Both players act simultaneously. Stationary dives head toward the net. A held direction changes dive direction. Dialogs retain standard keyboard behavior and names accept normal text editing. Escape opens Pause during a match or tutorial, including when leaving DOM fullscreen. Open dialogs keep their normal Back or Close behavior. Resume or leave play through an explicit menu action.
+
+### Touch
+
+| Gesture | Action |
+| --- | --- |
+| Hold the joystick left or right | Move in that direction |
+| Push up, including diagonally | Jump once. Lower the stick before pushing up for another jump. The same gesture spends Double Jump while airborne |
+| Release after moving sideways | Dive in the last sideways direction. A centered tap and an upward-only gesture leave the dive unused |
+| Tap Power | Arm the existing brief power-shot window. A powered shot needs valid ball contact |
+
+Solo modes and Tutorial share the saved joystick position. The Power button sits at the opposite end. In 2 Player, each side has its own outer joystick and nearby, team-colored Power button. Each finger keeps its original control even when it crosses the court. Pausing, rotating, switching modes, losing visibility, or cancelling a gameplay touch clears held and queued inputs. A fresh touch starts the next gesture. The touch Tutorial uses a high jump feed, both directional saves, timed Power feeds and the existing Growth lesson.
+
+Home and menus support portrait and landscape, with scrollable content where needed. Touch gameplay uses landscape with at least a 500 × 300 CSS-pixel visible frame. When space runs out, Rotate to play pauses the match or intro. Resume becomes available once the frame fits. The control deck is below the canvas, and the camera reserves space above the ball for the HUD. Safe-area insets protect controls from cutouts and the home indicator. All inputs still feed the same 120 Hz simulation.
+
+### Mobile verification
+
+Chrome 153.0.8010.36 was tested with emulated touch and a desktop keyboard. Physical phones and tablets were unavailable for this pass.
+
+| Browser frame | Checks |
+| --- | --- |
+| 800 × 450 landscape | Both solo layouts, the full touch Tutorial, Quick Match and Rematch, and a City Cup semifinal started from the quarterfinal result fixture |
+| 1080 × 607 landscape | Full 2 Player match, two held joysticks with simultaneous Power taps, pointer capture across the center, and independent and simultaneous dives |
+| 667 × 375 landscape | Pause, rotation, focus loss, cancellation, return Home, a high lob, and two jumps using a seeded Double Jump pickup |
+| 360 × 780 and 390 × 844 portrait | Menu navigation, shop, settings, progression, results and standings. Rotate to play keeps the court paused |
+| 800 × 450 embedded | Touch gameplay fits inside the frame. Resizing the frame to portrait prompts rotation |
+| 1200 × 720 desktop | Keyboard movement, dive, Pause and keyboard help |
+
+The Node suite and relative-base build passed. The production bundle opened the touch Tutorial under a nested URL.
+
+[Solo left](docs/mobile/solo-left.png) · [Solo right](docs/mobile/solo-right.png) · [2 Player](docs/mobile/two-player.png) · [Mobile results](docs/mobile/mobile-results.png)
 
 ## Simulation and feedback
 
@@ -137,6 +167,7 @@ All values use localStorage on the current origin. Reads and writes handle block
 | `volley-court` | Last confirmed manual court ID |
 | `volley-bot-ratings` | Per-mode and per-preset adaptation offsets, evidence and completed-match counts |
 | `volley-quick-court` | Last Quick Match court, used to exclude an immediate repeat |
+| `volley-touch-stick` | `left` (default) or `right` for solo touch play |
 | `volley-key-bindings` | JSON array of physical key codes for both player slots and Pause |
 | `volley-volume` | Numeric string from 0 to 100 |
 | `volley-wardrobe` | Legacy JSON array of claimed kit names |
@@ -161,6 +192,7 @@ Version 1 career saves load with an empty wallet. Reward claims check the latest
 | --- | --- |
 | `index.html`, `style.css` | Canvas, HUD, home, dialogs and responsive design |
 | `main.js`, `flow.js` | Application transitions, settings, focus, inputs and time |
+| `touch-controls.js` | Pointer capture, joystick gestures, Power taps and layout previews |
 | `career.js`, `records.js` | Result processing, atomic career and cup saves, and Records & Achievements |
 | `physics.js` | Matter world, contacts, statistics, skills, scores and pickups |
 | `art.js`, `cup-art.js` | Cached backdrops, athlete and jersey drawings, posters and simulation-timed effects |

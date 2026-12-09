@@ -4,6 +4,7 @@ import { advanceSeason, advanceSurvival, assignSeasonCourt, chaosModifiers, chao
 import { openRallyScores } from "./rally-scores.js";
 import { createScoreboard } from "./scoreboard.js";
 import { Clock } from "./flow.js";
+import { createTouchControls, touchHelp, touchLayoutPreview } from "./touch-controls.js";
 import { Tutorial, lessons, pickupTips } from "./tutorial.js";
 import { Game, T } from "./physics.js";
 import { renderer } from "./art.js";
@@ -20,6 +21,25 @@ import { loadLocker, roster, duo, appearance, playerName, shopPanel, showVersus 
 const versus = document.querySelector("#versus");
 const $ = selector => document.querySelector(selector);
 const clock = new Clock();
+const touchDevice = matchMedia("(any-pointer: coarse)");
+const supportsTouch = () => touchDevice.matches || navigator.maxTouchPoints > 0;
+function needsLandscape() {
+  if (!supportsTouch()) return false;
+  const width = window.visualViewport?.width ?? innerWidth;
+  const height = window.visualViewport?.height ?? innerHeight;
+  return width <= height || width < 500 || height < 300;
+}
+const touch = createTouchControls($("#touch-controls"), clearInputs);
+function clearInputs() {
+  clock.held.clear();
+  clock.pressed.clear();
+  touch.clear();
+}
+function resetClock(paused = false) {
+  clock.reset(paused);
+  touch.clear();
+}
+let stickSide = read("touch-stick") === "right" ? "right" : "left";
 const career = openCareer();
 const released = new Set(["survival", "chaos", "season", "roof", "rain"]);
 const preview = new URLSearchParams(location.search).get("prototype");
@@ -95,6 +115,9 @@ function showKeys(keys, cue = "") {
 }
 function updateLesson() {
   const {index, state} = tutorial;
+  const isTouch = supportsTouch();
+  const stick = stickSide + " joystick";
+  const power = (stickSide === "left" ? "right" : "left") + " Power button";
   const success = state === "success";
   const prompt = tutorial.hitNow;
   const icon = index === 7 ? "growth" : "";
@@ -109,12 +132,20 @@ function updateLesson() {
     if (lastLesson === token) return;
     lastLesson = token;
     $("#lesson-stage").textContent = "First return";
-    $("#lesson-title").textContent = token === "success" ? "Nice return!" : "Get under the ball";
+    $("#lesson-title").textContent = token === "success" ? "Nice return!" : isTouch ? "Drag to move" : "Get under the ball";
     $("#lesson-copy").hidden = token === "success";
-    $("#lesson-copy").textContent = opening.missed ? controlCopy("Tap D briefly, then stop inside the ring.") : "Move right to the ring. You hit the ball automatically.";
+    if (isTouch) {
+      $("#lesson-copy").textContent = opening.missed
+        ? "Nudge right, then center the stick under the ring."
+        : "Drag the " + stick + " right to the ring. Contact is automatic.";
+    } else {
+      $("#lesson-copy").textContent = opening.missed
+        ? controlCopy("Tap D briefly, then stop inside the ring.")
+        : "Move right to the ring. You hit the ball automatically.";
+      showKeys(["A", "D"]);
+    }
     coach.dataset.state = token;
-    showKeys(["A", "D"]);
-    keycap.hidden = token === "success";
+    keycap.hidden = isTouch || token === "success";
     skip.hidden = false;
     skip.textContent = "Skip tutorial";
     return;
@@ -125,10 +156,10 @@ function updateLesson() {
   const [title, key, copy] = lessons[index];
   coach.dataset.state = state;
   document.querySelector("#lesson-stage").textContent = "Lesson " + index + " of " + (lessons.length - 1);
-  document.querySelector("#lesson-title").textContent = success ?
+  let heading = success ?
     ["Great run!", "Nice footwork!", "Good jump!", "Nice save!", "Great save!", "Strong hit!", "Good timing!"][index] ?? "Pickup collected!" : tutorial.feedback || (state === "retry" ? "Try again" : title);
   $("#lesson-copy").hidden = success;
-  $("#lesson-copy").textContent = controlCopy(index === 7 && state === "retry"
+  let instruction = controlCopy(index === 7 && state === "retry"
     ? "Stay under the next ball. It will drop closer to you."
     : state === "retry"
     ? tutorial.diveDirection ? copy : tutorial.feedback === "Too early"
@@ -136,8 +167,29 @@ function updateLesson() {
       : "Tap Space as soon as the ring turns green. Try again!"
     : copy);
   const waiting = index >= 3 && index < 7 && !prompt;
-  showKeys(key ? key.split(" + ") : [], prompt ? "Now" : waiting && state !== "retry" ? "Wait for the ring" : "");
-  keycap.hidden = success || state === "attempt";
+  if (isTouch && !success) {
+    const direction = tutorial.diveDirection > 0 ? "right" : "left";
+    const instructions = {
+      2: "Push the " + stick + " up to meet the high feed.",
+      3: "Wait for Now, then drag right and release.",
+      4: "Wait for Now, then drag left and release.",
+      5: "Tap the " + power + " when the ring turns green.",
+      6: "Tap the " + power + " as the ring turns green, before contact.",
+      7: "Use the " + stick + " to return the ball into the Growth sticker.",
+    };
+    if (state !== "retry") {
+      heading = { 2: "Push up to jump", 3: "Release to dive right", 4: "Release to dive left", 5: "Tap Power", 6: "Power before contact", 7: title }[index];
+      instruction = instructions[index];
+    } else {
+      instruction = index === 2 ? "Push up as the ball drops toward the ring."
+        : tutorial.diveDirection ? "Wait for Now. Drag " + direction + " briefly, then release."
+        : index < 7 ? "Wait for the green ring, then tap Power." : "Stay under the next ball. It drops closer to you.";
+    }
+  }
+  $("#lesson-title").textContent = heading;
+  $("#lesson-copy").textContent = instruction;
+  showKeys(isTouch ? [] : key ? key.split(" + ") : [], prompt ? "Now" : waiting && state !== "retry" ? "Wait for the ring" : "");
+  keycap.hidden = success || state === "attempt" || (isTouch && !prompt && (!waiting || state === "retry"));
   keycap.classList.toggle("now", prompt);
   skip.hidden = false;
 }
@@ -148,7 +200,8 @@ function openPowerUpGuide() {
   rememberTutorial();
   coach.hidden = true;
   menu.hidden = true;
-  clock.reset(true);
+  resetClock(true);
+  syncTouchSurface();
   showPanel("power-ups");
 }
 
@@ -170,6 +223,7 @@ function powerUpGuide() {
     start("quick", "easy", randomCourt(courtIds, lastQuickCourt));
     rallyCountdown = 0;
     updateServeHUD();
+    syncTouchSurface();
   }, "primary");
   footer.append(next);
   options.append(collected, list, footer);
@@ -180,7 +234,7 @@ function leaveTutorial() {
 }
 const sound = courtAudio();
 const playClaim = () => sound.play("coin");
-const canvas = document.querySelector("canvas");
+const canvas = $("#court");
 const courtNames = { beach: "Beach", moon: "Moon", city: "City" };
 if (available("roof")) courtNames.roof = "Rooftop";
 if (available("rain")) courtNames.rain = "Tropical Rain";
@@ -273,8 +327,7 @@ function syncBindings() {
   codes = [bindings.slice(0, 5), bindings.slice(5, 10)];
   gameKeys = new Set(codes.flat());
   pauseKey = bindings[10];
-  held.clear();
-  pressed.clear();
+  clearInputs();
   lastLesson = undefined;
 }
 syncBindings();
@@ -291,7 +344,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   sound.stop();
   if (clock.paused && mode !== "demo") sound.unlock();
   dialog.close();
-  clock.reset();
+  resetClock();
   sound.wind(0);
   document.body.classList.remove("paused");
   intro = versusIntro ? mode === "local" || mode === "tournament" ? 2700 : 2100 : 0;
@@ -341,7 +394,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
       continueButton.setAttribute("aria-label", continueButton.textContent + ", " + rounds[savedCup.wins]);
     }
   }
-  tutorial = first || mode === "tutorial" ? new Tutorial(g, true) : null;
+  tutorial = first || mode === "tutorial" ? new Tutorial(g, true, supportsTouch()) : null;
   lastLesson = null;
   coach.hidden = !tutorial;
   skip.textContent = "Skip tutorial";
@@ -351,9 +404,11 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   document.body.classList.toggle("training", !g.competitive);
   document.activeElement?.blur();
   if (tutorial) updateLesson();
-  if (intro) showVersus(versus, draw, g, [courtNames[court] + " Court", g.roundName].filter(Boolean).join(" · "), skipIntro);
+  if (intro) showVersus(versus, draw, g, [courtNames[court] + " Court", g.roundName].filter(Boolean).join(" · "), skipIntro, supportsTouch());
   updateScoreboard(g);
-  if (!demo && document.hidden) pause();
+  touch.configure(mode === "local", stickSide);
+  syncTouchSurface();
+  if (!demo && (needsLandscape() || document.hidden)) pause();
 }
 function quick() {
   if (!home.hidden) start("quick", "easy", randomCourt(courtIds, lastQuickCourt));
@@ -364,28 +419,37 @@ function skipIntro() {
   versus.hidden = true;
   menu.hidden = false;
   document.activeElement?.blur();
-  clock.reset();
+  resetClock();
+  syncTouchSurface();
 }
 function restart(court = g.mode === "quick" ? randomCourt(courtIds, lastQuickCourt) : g.court) {
   start(g.mode, g.difficulty, court, false, g);
 }
 function pause() {
   if (!home.hidden || clock.paused || g.phase === "finished") return;
-  clock.reset(true);
+  resetClock(true);
   sound.pause();
   document.body.classList.add("paused");
+  syncTouchSurface();
   showPanel("pause");
 }
 function resume() {
+  if (needsLandscape()) return;
   dialog.close();
   document.activeElement?.blur();
   document.body.classList.remove("paused");
-  clock.reset();
+  resetClock();
   sound.unlock();
+  syncTouchSurface();
   if (intro) versus.querySelector("button")?.focus();
 }
 function pausePanel() {
-  action("Resume", resume, "primary");
+  if (needsLandscape()) {
+    const hint = document.createElement("p");
+    hint.className = "rotate-hint";
+    hint.textContent = "Turn your device sideways or enlarge the game frame. Play stays paused until the court and controls fit.";
+    options.append(hint);
+  } else action("Resume", resume, "primary");
   if (g.phase !== "won") action("Restart", restart);
   action("Controls", () => showPanel("controls"), "pause-controls");
   action("Settings", () => showPanel("settings"), "pause-settings");
@@ -476,6 +540,12 @@ function rallyResults() {
 }
 
 function controls() {
+  if (supportsTouch()) {
+    const instructions = document.createElement("p");
+    instructions.className = "touch-help";
+    instructions.textContent = touchHelp;
+    options.append(instructions);
+  }
   const reference = document.createElement("div");
   reference.className = "settings-controls control-reference";
   keyboardReference(reference);
@@ -591,7 +661,7 @@ function settingsPanel() {
     const button = document.createElement("button");
     const section = document.createElement("section");
     section.className = "settings-section " + className;
-    section.id = "settings-section-" + title.toLowerCase();
+    section.id = "settings-section-" + title.toLowerCase().replaceAll(" ", "-");
     section.setAttribute("aria-label", title);
     section.hidden = sections.length > 0;
     button.textContent = title;
@@ -666,6 +736,32 @@ function settingsPanel() {
 
   const bindings = group("Controls", "settings-controls");
   keyboardReference(bindings, true);
+  if (supportsTouch()) {
+    tabs.classList.add("has-touch-settings");
+    const section = group("Touch Controls", "settings-touch");
+    const help = document.createElement("p");
+    help.className = "touch-help";
+    help.textContent = "Choose a solo layout. " + touchHelp;
+    const choices = document.createElement("div");
+    choices.className = "touch-choices";
+    for (const side of ["left", "right"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.append(touchLayoutPreview(side), side === "left" ? "Left-side joystick" : "Right-side joystick");
+      button.setAttribute("aria-pressed", String(stickSide === side));
+      button.onclick = () => {
+        clearInputs();
+        stickSide = side;
+        save("touch-stick", side);
+        touch.configure(g.mode === "local", side);
+        lastLesson = null;
+        if (tutorial) updateLesson();
+        for (const choice of choices.children) choice.setAttribute("aria-pressed", String(choice === button));
+      };
+      choices.append(button);
+    }
+    section.append(choices, help);
+  }
 }
 function leaveMatchForHome() {
   const finishedCupRound = g.mode === "tournament" && g.phase === "won";
@@ -817,9 +913,15 @@ function seasonPanel() {
   table.className = "season-standings";
   table.setAttribute("aria-label", "League standings");
   const header = table.createTHead().insertRow();
-  for (const label of ["Rank", "Athlete", "Played", "Wins", "Points", "Diff."]) {
-    const cell = modeText("th", label);
+  for (const [label, short] of [["Rank"], ["Athlete"], ["Played", "P"], ["Wins", "W"], ["Points", "Pts"], ["Diff."]]) {
+    const cell = document.createElement("th");
     cell.scope = "col";
+    if (short) {
+      cell.setAttribute("aria-label", label);
+      const abbr = modeText("span", short, "season-column-short");
+      abbr.setAttribute("aria-hidden", "true");
+      cell.append(modeText("span", label, "season-column-label"), abbr);
+    } else cell.textContent = label;
     header.append(cell);
   }
   const body = table.createTBody();
@@ -1194,7 +1296,7 @@ function showPanel(name, returnFocus) {
   dialog.classList.toggle("locker", name === "shop");
   dialog.classList.toggle("tournament", ["tournament", "continue-cup"].includes(name));
   document.querySelector("#panel-title").textContent =
-    { pause: "Paused", "power-ups": "Power-ups", survival: "Survival", chaos: "Chaos Mode", season: "Championship Season", "rally-menu": "Endless Rally", "rally-results": "Endless Rally", controls: "Controls", abandon: "Leave this cup match?", "replace-cup": "Start a new cup?",
+    { pause: needsLandscape() ? "Rotate to play" : "Paused", "power-ups": "Power-ups", survival: "Survival", chaos: "Chaos Mode", season: "Championship Season", "rally-menu": "Endless Rally", "rally-results": "Endless Rally", controls: "Controls", abandon: "Leave this cup match?", "replace-cup": "Start a new cup?",
       "continue-cup": "Continue " + cups[cup.tier] + " Cup",
       results: g.mode !== "tournament" ? g.mode === "quick" ? "Quick Match" : "Match complete" : cups[cup.tier] + " Cup · " +
         (cup.status === "champion" ? "Champion!" : g.roundName + (cup.status === "out" ? " · Eliminated" : " complete")),
@@ -1326,10 +1428,31 @@ menu.onclick = pause;
 $("#tutorial").onclick = () => start("tutorial");
 skip.onclick = leaveTutorial;
 
+function syncTouchSurface() {
+  const active = supportsTouch() && home.hidden && !needsLandscape();
+  const visible = active && g.phase !== "finished" && !intro && !clock.paused;
+  document.body.classList.toggle("touch-match", active);
+  document.body.classList.toggle("touch-device", supportsTouch());
+  touch.show(visible, visible && !rallyCountdown);
+}
+function resizeTouchSurface() {
+  if (!supportsTouch() && !document.body.classList.contains("touch-device")) return;
+  clearInputs();
+  syncTouchSurface();
+  if (!home.hidden || g.phase === "finished") return;
+  if (needsLandscape()) pause();
+  if (clock.paused && dialog.open && panel === "pause" &&
+    ($("#panel-title").textContent === "Rotate to play") !== needsLandscape()) showPanel("pause");
+}
+window.addEventListener("resize", resizeTouchSurface);
+window.visualViewport?.addEventListener("resize", resizeTouchSurface);
+touchDevice.addEventListener("change", resizeTouchSurface);
+screen.orientation?.addEventListener("change", resizeTouchSurface);
+
 start(previewId !== null || read("tutorial") === "seen" ? "demo" : "first");
 window.addEventListener("blur", pause);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) pause(); });
-window.addEventListener("pagehide", () => mirrorCup(career.flush()));
+window.addEventListener("pagehide", () => { pause(); mirrorCup(career.flush()); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 window.addEventListener("pointerdown", () => { if (!clock.paused) sound.unlock(); });
 document.addEventListener("click", e => {
@@ -1380,16 +1503,23 @@ function simulate() {
   if (rallyCountdown > 0) {
     rallyCountdown = rallyCountdown <= T.dt + .001 ? 0 : rallyCountdown - T.dt;
     if (!rallyCountdown) {
-      held.clear();
-      pressed.clear();
+      clearInputs();
+      syncTouchSurface();
       if (g.phase === "serve") g.timer = T.dt;
     }
     return;
   }
-  const input = codes.map(([l,r,j,d,p],i) => bots[i] ? bots[i](g) : ({
-    move: Number(held.has(r)) - Number(held.has(l)),
-    jump: pressed.has(j), dive: pressed.has(d), power: pressed.has(p),
-  }));
+  const input = codes.map(([l,r,j,d,p],i) => {
+    if (bots[i]) return bots[i](g);
+    const gesture = touch.read(i);
+    return {
+      move: gesture.move || Number(held.has(r)) - Number(held.has(l)),
+      jump: gesture.jump || pressed.has(j),
+      dive: Boolean(gesture.diveDirection) || pressed.has(d),
+      diveDirection: gesture.diveDirection,
+      power: gesture.power || pressed.has(p),
+    };
+  });
   const before = g.phase;
   const wasLive = before === "live";
   if (tutorial) {
@@ -1409,7 +1539,8 @@ function simulate() {
 }
 function presentResult() {
   mirrorCup(career.flush());
-  clock.reset();
+  resetClock();
+  syncTouchSurface();
   menu.hidden = true;
   sound.wind(0);
   $("#chaos-warning").hidden = true;

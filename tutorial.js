@@ -21,8 +21,9 @@ export const lessons = [
 
 // Each exercise runs the same player controls and collision solver as a match.
 export class Tutorial {
-  constructor(game, openWithReturn = false) {
+  constructor(game, openWithReturn = false, touch = false) {
     this.game = game;
+    this.touch = touch;
     this.index = 0;
     this.opening = openWithReturn ? new FirstReturn(game) : null;
     this.openingHold = 0;
@@ -47,7 +48,7 @@ export class Tutorial {
     }
     this.target = [452, 305, 305, 456, 154, 305, 305][this.index];
     const ball = game.ball;
-    Body.setPosition(ball, {x: this.target, y: 76});
+    Body.setPosition(ball, {x: this.target, y: this.touch && this.index === 2 ? 192 : 76});
     Body.setStatic(ball, true);
     ball.collisionFilter.mask = 0;
   }
@@ -97,7 +98,8 @@ export class Tutorial {
     if (this.state === "success" || this.state === "retry") {
       if (this.state === "retry" && input.power && this.feedback === "Missed the cue")
         this.feedback = "Too late";
-      if (this.elapsed >= (this.state === "retry" ? 1600 : 1050)) {
+      const retryDelay = this.touch ? 760 : 1600;
+      if (this.elapsed >= (this.state === "retry" ? retryDelay : 1050)) {
         if (this.state === "success") this.index++;
         if (this.index === lessons.length) this.state = "done";
         else this.prepare();
@@ -106,9 +108,19 @@ export class Tutorial {
     }
     const control = {move: 0};
     if (this.index < 2) control.move = input.move;
-    else if (this.index === 2) control.jump = input.jump;
+    else if (this.index === 2) {
+      control.jump = input.jump;
+      if (this.touch) {
+        control.move = input.move;
+        if (this.state === "ready" && (input.jump || this.elapsed > 1100)) {
+          this.state = "falling";
+          Body.setStatic(ball, false);
+          ball.collisionFilter.mask = 0xffffffff;
+        }
+      }
+    }
     else {
-      if (this.state === "ready" && this.elapsed > 750) {
+      if (this.state === "ready" && this.elapsed > (this.touch ? 300 : 750)) {
         this.state = "falling";
         Body.setStatic(ball, false);
         ball.collisionFilter.mask = 0xffffffff;
@@ -118,13 +130,20 @@ export class Tutorial {
         Body.setStatic(ball, true);
       }
       const dive = this.diveDirection !== 0;
+      if (dive && this.touch && this.state === "prompt") control.move = input.move;
+      if (dive && this.touch && input.dive && this.state !== "prompt" && this.state !== "attempt") {
+        this.state = "retry";
+        this.elapsed = 0;
+        return;
+      }
       if (this.state === "prompt" && (dive ? input.dive : input.power)) {
-        if (dive && input.move !== this.diveDirection) {
+        if (dive && (input.diveDirection || input.move) !== this.diveDirection) {
           this.state = "retry";
           this.elapsed = 0;
           return;
         }
         control.move = dive ? input.move : 0;
+        control.diveDirection = input.diveDirection;
         this.state = "attempt";
         Body.setStatic(ball, false);
         Body.setVelocity(ball, {x: 0, y: dive ? 1 : 5});
@@ -149,7 +168,7 @@ export class Tutorial {
     const passed = this.diveDirection
       ? g.hit?.scoop && g.hit.facing === this.diveDirection && ball.velocity.y < 0
       : this.index >= 5 ? g.boostedThisStep : [
-      x >= this.target - 12, x <= this.target + 12, player.torso.position.y < 260,
+      x >= this.target - 12, x <= this.target + 12, this.touch ? Boolean(g.hit) && player.torso.position.y < 310 : player.torso.position.y < 260,
     ][this.index];
     if (passed) {
       this.state = "success";

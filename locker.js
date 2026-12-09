@@ -292,14 +292,14 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
   refresh();
   root.append(bar, model, collection);
 }
-export function showVersus(root, draw, game, info, skip) {
+export function showVersus(root, draw, game, info, skip, touch = false) {
   root.replaceChildren();
   const illustratedMatchup = ["local", "tournament", "survival", "season"].includes(game.mode);
   root.classList.toggle("local-versus", illustratedMatchup);
   root.classList.toggle("survival-versus", game.mode === "survival");
   root.style.setProperty("--pressure", game.survivalRound ?? 0);
   if (illustratedMatchup) {
-    matchup(root, draw, game, info, skip);
+    matchup(root, draw, game, info, skip, touch);
     return;
   }
   game.players.forEach((player, i) => {
@@ -308,7 +308,7 @@ export function showVersus(root, draw, game, info, skip) {
     const name = document.createElement("strong");
     name.textContent = game.names[i];
     const hint = document.createElement("small");
-    hint.textContent = i ? game.mode === "local" ? "← → Move / ↑ Jump / ↓ Dive / . Power" : game.difficulty : "A D Move / W Jump / S Dive / Space Power";
+    hint.textContent = i ? game.difficulty : touch ? "Drag to move · Up to jump · Release to dive" : "A D Move / W Jump / S Dive / Space Power";
     side.append(picture(draw, player.kit, i), name, hint);
     root.append(side);
   });
@@ -318,7 +318,7 @@ export function showVersus(root, draw, game, info, skip) {
   const title = document.createElement("span");
   title.textContent = info;
   const button = document.createElement("button");
-  button.textContent = "Skip (Enter)";
+  button.textContent = touch ? "Skip" : "Skip (Enter)";
   button.onclick = skip;
   root.append(stamp, title, button);
   root.hidden = false;
@@ -326,7 +326,7 @@ export function showVersus(root, draw, game, info, skip) {
 }
 
 
-function matchup(root, draw, game, info, skip) {
+function matchup(root, draw, game, info, skip, touch) {
   const backdrop = document.createElement("canvas");
   backdrop.width = 1200;
   backdrop.height = 480;
@@ -364,7 +364,12 @@ function matchup(root, draw, game, info, skip) {
   const button = document.createElement("button");
   button.textContent = "Skip";
   button.onclick = skip;
-  poster.append(title, athletes, button);
+  if (touch && game.mode === "local") {
+    const hint = document.createElement("p");
+    hint.className = "matchup-touch-hint";
+    hint.textContent = "P1 controls on the left · P2 controls on the right";
+    poster.append(title, athletes, hint, button);
+  } else poster.append(title, athletes, button);
   root.append(backdrop, poster);
   root.hidden = false;
   button.focus();

@@ -2,13 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link rel="icon" href="data:," />
     <title>Ragdoll Volley</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body class="at-home">
-    <canvas width="1200" height="480" aria-label="Ragdoll Volley court"></canvas>
+    <canvas id="court" width="1200" height="480" aria-label="Ragdoll Volley court"></canvas>
     <div class="scoreboard">
       <div class="score-status sr-only" role="status"></div>
       <div class="score-face" aria-hidden="true">
@@ -72,6 +72,7 @@
       <div id="options"></div>
       <button id="back" aria-label="Back">Back</button>
     </dialog>
+    <div id="touch-controls" hidden aria-label="Touch controls"></div>
     <button id="menu" hidden aria-label="Pause">Ⅱ Pause</button>
     <script type="module" src="/main.js"></script>
   </body>

@@ -702,7 +702,7 @@ export function renderer(canvas, court = "beach") {
     const pulse = Math.sin(t * 5);
     const ok = state === "success" || state === "done";
     const powerLesson = index >= 5 && !ok;
-    const color = ok || (powerLesson && lesson.hitNow) ? "#83ffad" : "#ffe778";
+    const color = ok || ((powerLesson || lesson.touch) && lesson.hitNow) ? "#83ffad" : "#ffe778";
     const y = index < 2 ? 384 : index === 2 ? 224 : lesson.cue;
     c.save();
     c.translate(target, y);
@@ -722,7 +722,8 @@ export function renderer(canvas, court = "beach") {
       c.fillStyle = color;
       c.font = "800 18px system-ui";
       c.textAlign = "center";
-      c.fillText(now ? "TAP SPACE" : "WAIT", 118, 6);
+      const cue = lesson.touch ? "TAP POWER" : "TAP SPACE";
+      c.fillText(now ? cue : "WAIT", 118, 6);
     }
     if (index < 2 && !ok) {
       c.translate(0,-57 + 5*pulse);
@@ -752,7 +753,9 @@ export function renderer(canvas, court = "beach") {
     const reduced = g.prefs.motion;
     const shake = !reduced && g.prefs.shake && g.mode !== "demo" && isPower(g.hit) && now-g.hit.time < 105;
     // Reserve the HUD in screen pixels, including at the apex of a long lob.
-    const safeTop = Math.max(78 * scale, h * .115, (69 + 111 * scoreboardReveal) * scale);
+    const touchLayout = canvas.parentElement.classList.contains("touch-match");
+    const hudTop = touchLayout && tutorial ? 104 : 78;
+    const safeTop = Math.max(hudTop * scale, h * .115, (69 + (touchLayout ? 64 : 111) * scoreboardReveal) * scale);
     const zoom = Math.min(w / W, (h-safeTop) / Math.max(1,H-g.ball.position.y+28));
     const left = (w - W * zoom) / 2;
     const top = h - H * zoom;
@@ -834,7 +837,7 @@ export function renderer(canvas, court = "beach") {
     c.restore();
     if (g.mode !== "demo" && !g.landing) drawContactCallout(g, now, reduced, scale, w, h, safeTop);
     if (tutorial && tutorial.index < 7) drawLesson(g, tutorial.opening ?? tutorial);
-    if (g.phase !== "feed" && (!tutorial || tutorial.opening || tutorial.index >= 3)) {
+    if (g.phase !== "feed" && (!tutorial || tutorial.opening || tutorial.index >= 3 || (tutorial.touch && tutorial.index === 2))) {
       c.save();
       if (g.mode === "demo") c.globalAlpha = .3;
       drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle);
