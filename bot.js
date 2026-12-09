@@ -8,6 +8,8 @@ const levels = {
   hard: { reaction: 50, lead: 13, margin: 9, error: 7, power: 0.94 },
 };
 
+const pickupTier = { easy: 0, normal: 1, hard: 2, elite: 3 };
+
 const quickSkills = Array.from({ length: maxQuickLevel + 1 }, (_, level) => ({
   reaction: 250 - 28 * level, lead: 4 + 1.7 * level,
   margin: 34 - 4 * level, error: 43 - 5.5 * level, power: .025 + .095 * level,
@@ -54,6 +56,9 @@ export function botController(side, difficulty, { quick, coach, international } 
     const player = game.players[side], ball = game.ball;
     const { x, y } = ball.position;
     const torso = player.torso.position;
+    const tier = adaptive ? Math.min(3, Math.floor(quick.level / 2)) : pickupTier[difficulty];
+    const reach = tier > 0 ? player.size : 1;
+    const brake = player.speedMs && tier > 0 ? player.torso.velocity.x * (tier + 1) : 0;
     const towardsUs = ball.velocity.x * -player.dir > 5;
     if (game.lastTouch === side) driveTarget = null;
     if (readsDrives && game.lastTouch !== side && towardsUs && y > T.netTop - 105 &&
@@ -74,24 +79,31 @@ export function botController(side, difficulty, { quick, coach, international } 
         move = 0;
         return { move, power: arrival < 5 + (skill.offset ?? 0) && !player.cool };
       }
-      const reach = driveTarget - torso.x;
-      move = Math.abs(reach) > 9 ? Math.sign(reach) : 0;
+      const remaining = driveTarget - torso.x - brake;
+      move = Math.abs(remaining) > 9 ? Math.sign(remaining) : 0;
       const dx = Math.abs(x - torso.x), dy = torso.y - y;
-      const dive = !player.dive && toSand < 19 && Math.abs(reach) > 37 &&
-        Math.abs(reach) < T.dive * toSand + 45;
-      return { move, dive, power: !player.cool && dx < 65 + (skill.offset ?? 0) * 5 && dy > -32 && dy < 77 };
+      const dive = !player.dive && toSand < 19 && Math.abs(remaining) > 37 &&
+        Math.abs(remaining) < T.dive * toSand + 45;
+      return { move, dive, power: !player.cool && dx < 65 * reach + (skill.offset ?? 0) * 5 && dy > -32 && dy < 77 };
     }
     const predicted = x + ball.velocity.x * skill.lead;
     const incoming = side ? predicted > 565 : predicted < 635;
     const aim = incoming ? predicted + player.dir * -10 +
       skill.error * Math.sin(game.engine.timing.timestamp / 390) : readyX;
     const target = Math.max(side ? 638 : 36, Math.min(side ? 1164 : 562, aim));
-    move = Math.abs(target - torso.x) > skill.margin ? Math.sign(target - torso.x) : 0;
+    const remaining = target - torso.x - brake;
+    move = Math.abs(remaining) > skill.margin ? Math.sign(remaining) : 0;
     const dx = Math.abs(x - torso.x), dy = torso.y - y;
-    const jump = (adaptive ? game.rally >= skill.jumpsAfter : difficulty !== "easy" || game.rally >= 2) && incoming && dx < 100 && dy > 112 && dy < 193 && ball.velocity.y > 1;
+    const firstJump = (adaptive ? game.rally >= skill.jumpsAfter : difficulty !== "easy" || game.rally >= 2) && incoming && dx < 100 * reach && dy > 112 && dy < 193 * reach && ball.velocity.y > 1;
+    const airborneBoost = player.airJump && !player.ground;
+    const extraJump = tier > 0 && airborneBoost && player.torso.velocity.y >= 0 && incoming &&
+      dx < (42 + tier * 14) * reach && dy > 58 && dy < (115 + tier * 18) * reach;
+    const jump = airborneBoost ? extraJump : firstJump;
     const dive = incoming && dx > 62 && dx < 157 && dy < 45 && ball.velocity.y > 1;
-    const power = (adaptive ? game.rally >= skill.spikesAfter : difficulty !== "easy" || game.rally >= 3) && incoming && dx < 67 && dy > -16 && dy < 86 && Math.random() < skill.power;
-    return { move, jump, dive, power };
+    const ordinaryPower = (adaptive ? game.rally >= skill.spikesAfter : difficulty !== "easy" || game.rally >= 3) && incoming && dx < 67 && dy > -16 && dy < 86 && Math.random() < skill.power;
+    const boostedPower = tier > 0 && player.powerBoost && !player.cool && incoming &&
+      dx < (31 + tier * 9) * reach && dy > -17 && dy < (36 + tier * 12) * reach;
+    return { move, jump, dive, power: boostedPower || ordinaryPower };
   };
 }
 
@@ -190,6 +202,6 @@ function internationalBot(side, round, coach) {
     const downAngle = torso.y < T.netTop + 15 && contactY > -20;
     const weakBall = Math.abs(velocity.x) < 7 || velocity.y > 3;
     const attack = downAngle || (weakBall && (openCourt || style.attack > 0)) || (style.attack === 2 && openCourt);
-    return { move, jump, dive, power: !player.cool && !jump && contactSoon && attack && (offset === 0 || downAngle || openCourt) };
+    return { move, jump, dive, power: !player.cool && !jump && contactSoon && (attack || player.powerBoost) && (offset === 0 || downAngle || openCourt || player.powerBoost) };
   };
 }

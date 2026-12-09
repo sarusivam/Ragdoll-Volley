@@ -213,3 +213,24 @@ test("non-Quick adjustment changes reaction on serve without replacing the Class
   assert.ok(reaction(-1) > reaction(0));
   assert.ok(reaction(0) > reaction(1));
 });
+
+test("pickup tactics scale with bot difficulty", () => {
+  const game = new Game(undefined, "bot");
+  game.phase = "live";
+  const player = game.players[1];
+  player.ground = 0;
+  player.airJump = true;
+  Body.setVelocity(player.torso, { x: 0, y: 2 });
+  const { x, y } = player.torso.position;
+  Body.setPosition(game.ball, { x: x + 63, y: y - 100 });
+  Body.setVelocity(game.ball, { x: 0, y: 2 });
+  assert.equal(botController(1, "easy")(game).jump, false);
+  assert.equal(botController(1, "normal")(game).jump, false);
+  assert.equal(botController(1, "hard")(game).jump, true);
+
+  player.airJump = false;
+  player.powerBoost = true;
+  Body.setPosition(game.ball, { x: x + 20, y: y + 5 });
+  assert.equal(botController(1, "easy")(game).power, false);
+  assert.equal(botController(1, "normal")(game).power, true);
+});

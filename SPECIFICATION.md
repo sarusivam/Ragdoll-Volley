@@ -26,7 +26,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 - **First visit** starts a single interactive Beach feed. Move with A/D or the joystick and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive, power and pickup lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
 - **Home** gives Quick Match top billing and shows the first player's actual outfit and places the current coin balance beside the sound control. The dimmed and muted background demo uses bots and skips pickups, scoring, trails and celebrations.
 - **Quick Match** starts in one action with the saved Player 1 outfit and plays first to five. It draws an eligible court at random for each new match and rematch, skipping the last Quick court when alternatives exist. Change Court overrides the draw for one match without affecting the shared manual court preference. The adaptive bot starts each match at the saved estimate.
-- **2 Player** opens court selection directly. Confirm the court to see a short illustrated matchup with both saved profiles, then play first to 10. Enter or Skip starts the serve sequence immediately. Reduced motion presents a static matchup.
+- **2 Player** shows a one-time guide with both current keyboard bindings on desktop before court selection. Confirm the court to see a short illustrated matchup with both saved profiles, then play first to 10. Enter or Skip starts the serve sequence immediately. Reduced motion presents a static matchup.
 - **1 Player → Classic Match** lets the player select Easy, Normal or Hard and confirm a court. First to 10 wins. The last manually selected court and Classic difficulty persist.
 - **1 Player → Endless Rally → Free Play** drops straight into movement and automatic contact. When the ball touches either side of the floor it disappears. One new ball drops near the athlete after 360 ms while the player retains control. The session ends when the player leaves and earns no records or progression.
 - **1 Player → Endless Rally → Start Run** starts on the selected court. The mode menu and run results show the five highest positive completed streaks on this browser. Existing personal bests carry over. Keep returning the ball until you miss. A fresh resolved contact scores once when the ball crosses the net toward the reflective side. Opening feeds, passive reflections, net rebounds without a new touch and overlapping limb contacts add nothing. The first home-side miss ends the run. Results shows the final streak and personal best, and Retry starts a fresh run immediately. Endless Rally uses a 340 ms feed delay and a 260 ms miss transition.
@@ -110,6 +110,8 @@ Matches transition from serve to live, then to point or won. After final-point f
 
 ### Bot difficulty
 
+Easy and the lowest adaptive levels mostly benefit from passive pickups. Higher levels account for Growth reach, brake sooner with Speed, use Double Jump for reachable balls, and prioritize a timed hit when holding Power Boost. International opponents keep their own timing and positioning.
+
 Quick Match uses seven internal levels (0–6), with new players starting at 2. Reaction delay runs from 250 to 82 ms. Higher levels read the ball earlier, cover it more closely and choose more jump and spike opportunities. Lower levels spend more time on ordinary lofted returns. The last four resolved points and a lead or deficit of at least two determine whether to adjust. Three wins and returns spread across multiple rallies support a step up. Three losses with sparse returns support a step down. Adjustments take effect on the next serve and are separated by at least three resolved points.
 
 The starting estimate accumulates evidence from completed Quick Match score margins and human returns per point. Corroborating results can move the estimate one level. Close matches decay accumulated evidence. Match count and court changes do not drive the estimate. Abandoned matches and other modes do not enter it. Older estimates retain their level with zero accumulated evidence.
@@ -167,6 +169,7 @@ All values use localStorage on the current origin. Reads and writes handle block
 | `volley-court` | Last confirmed manual court ID |
 | `volley-bot-ratings` | Per-mode and per-preset adaptation offsets, evidence and completed-match counts |
 | `volley-quick-court` | Last Quick Match court, used to exclude an immediate repeat |
+| `volley-local-keyboard-guide` | `seen` once players continue from the first local keyboard guide |
 | `volley-touch-power-side` | `left` or `right` for the solo Power button. Defaults to right |
 | `volley-touch-stick` | Legacy joystick position. If there is no saved Power position, Power appears on the opposite side |
 | `volley-key-bindings` | JSON array of physical key codes for both player slots and Pause |

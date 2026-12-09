@@ -1298,7 +1298,7 @@ function showPanel(name, returnFocus) {
   dialog.classList.toggle("locker", name === "shop");
   dialog.classList.toggle("tournament", ["tournament", "continue-cup"].includes(name));
   document.querySelector("#panel-title").textContent =
-    { pause: needsLandscape() ? "Rotate to play" : "Paused", "power-ups": "Power-ups", survival: "Survival", chaos: "Chaos Mode", season: "Championship Season", "rally-menu": "Endless Rally", "rally-results": "Endless Rally", controls: "Controls", abandon: "Leave this cup match?", "replace-cup": "Start a new cup?",
+    { pause: needsLandscape() ? "Rotate to play" : "Paused", "power-ups": "Power-ups", survival: "Survival", chaos: "Chaos Mode", season: "Championship Season", "rally-menu": "Endless Rally", "rally-results": "Endless Rally", controls: "Controls", "local-controls": "2 Player controls", abandon: "Leave this cup match?", "replace-cup": "Start a new cup?",
       "continue-cup": "Continue " + cups[cup.tier] + " Cup",
       results: g.mode !== "tournament" ? g.mode === "quick" ? "Quick Match" : "Match complete" : cups[cup.tier] + " Cup · " +
         (cup.status === "champion" ? "Champion!" : g.roundName + (cup.status === "out" ? " · Eliminated" : " complete")),
@@ -1308,6 +1308,13 @@ function showPanel(name, returnFocus) {
   else if (name === "maps") mapCards();
   else if (name === "shop") shopPanel(options, draw, 0, homeWallet.update);
   else if (name === "pause") pausePanel();
+  else if (name === "local-controls") {
+    controls();
+    action("Choose court", () => {
+      save("local-keyboard-guide", "seen");
+      chooseLocalCourt();
+    }, "primary");
+  }
   else if (name === "results") results();
   else if (name === "power-ups") powerUpGuide();
   else if (name === "survival") survivalPanel();
@@ -1422,7 +1429,13 @@ $("#mute").onclick = () => {
   save("mute", prefs.mute);
   applySettings();
 };
-$("[data-mode=local]").onclick = () => chooseMap("local", () => start("local", "normal", selectedCourt, true));
+function chooseLocalCourt() {
+  chooseMap("local", () => start("local", "normal", selectedCourt, true));
+}
+$("[data-mode=local]").onclick = () => {
+  if (!matchMedia("(any-pointer: fine)").matches || read("local-keyboard-guide") === "seen") chooseLocalCourt();
+  else showPanel("local-controls", ".primary");
+};
 $("#practice-retry").onclick = () => {
   if (!clock.paused && g.reflective && g.phase === "live") restart();
 };
