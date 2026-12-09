@@ -34,7 +34,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 - **Kit Shop** starts fresh lockers with Sunset and Lagoon. Existing lockers keep their original starter entitlements, owned designs and player outfits. Illustrated player tabs open each side’s equipped profile. Appearance edits the player name, skin tone, and hair color with a live preview. Names and appearance save independently for each player. Owned and Available groups organize the collection, and Available jerseys sort by price. Cards identify designs by their artwork, with accessible jersey numbers. Equipped status appears on the selected player’s kit card and preview. Buying unlocks a kit for both players. Equipping is a separate action.
 - **Tutorial** starts with a short live feed, then presents jumping, directional saves and power timing. A forgiving live-ball lesson teaches collection by returning the ball into the Growth sticker. A miss brings a closer feed and a short hint. One collection activates Growth and opens a paused guide showing Growth, Double Jump, Speed and Power Boost together. The guide stays open until Next starts one Quick Match with fresh input and a regular serve. The lesson timing ring and the wrong-direction, too-early and too-late retries remain.
 - **Progression** opens on Achievements from Home. Daily Challenge follows Achievements in the navigation. Solo and 1v1 show mode, difficulty and player-side records. Achievements shows illustrated cards with a dedicated status row, goal and progress where applicable. Earned rewards have a green claim button with the coin amount inside the card footer. Claimed rewards show a persistent Claimed state. Cards open by mouse or keyboard. The detail view has the full goal and progress. Back and Escape return focus to the selected card.
-- **Settings** groups volume and mute under Sound, places reduced motion and screen shake under Display, and lets players rebind both sets of keyboard controls and Pause. On touch devices, Touch Controls previews and saves the position of the solo joystick. Bindings are stored locally and can be reset to defaults. Duplicate assignments are rejected. Escape remains available for pausing and canceling a key change. Reduced motion defaults to the browser preference until explicitly set.
+- **Settings** groups volume and mute under Sound, places reduced motion and screen shake under Display, and lets players rebind both sets of keyboard controls and Pause. On touch devices, Touch Controls previews and saves the corner of the solo Power button. Bindings are stored locally and can be reset to defaults. Duplicate assignments are rejected. Escape remains available for pausing and canceling a key change. Reduced motion defaults to the browser preference until explicitly set.
 
 ## Phase 3 modes
 
@@ -61,14 +61,14 @@ Input uses physical `KeyboardEvent.code`. Movement uses held keys. Jump, dive an
 
 | Gesture | Action |
 | --- | --- |
-| Hold the joystick left or right | Move in that direction |
+| Press and drag left or right | Bring up the joystick at the press and move in that direction |
 | Push up, including diagonally | Jump once. Lower the stick before pushing up for another jump. The same gesture spends Double Jump while airborne |
 | Release after moving sideways | Dive in the last sideways direction. A centered tap and an upward-only gesture leave the dive unused |
 | Tap Power | Arm the existing brief power-shot window. A powered shot needs valid ball contact |
 
-Solo modes and Tutorial share the saved joystick position. The Power button sits at the opposite end. In 2 Player, each side has its own outer joystick and nearby, team-colored Power button. Each finger keeps its original control even when it crosses the court. Pausing, rotating, switching modes, losing visibility, or cancelling a gameplay touch clears held and queued inputs. A fresh touch starts the next gesture. The touch Tutorial uses a high jump feed, both directional saves, timed Power feeds and the existing Growth lesson.
+In solo and Tutorial, press anywhere on the court to bring up the joystick. In 2 Player, the left half belongs to P1 and the right half to P2. A joystick stays inside its assigned half and disappears when released. Each finger keeps its original control even when it crosses the center. The Power buttons stay in the lower corners, one per player. Solo and Tutorial share the saved Power corner. A primary mouse press also opens the joystick during play. Pausing, rotating, switching modes, losing visibility, or cancelling a gameplay touch clears held and queued inputs. A fresh touch starts the next gesture. The touch Tutorial uses a high jump feed, both directional saves, timed Power feeds and the existing Growth lesson.
 
-Home and menus support portrait and landscape, with scrollable content where needed. Touch gameplay uses landscape with at least a 500 × 300 CSS-pixel visible frame. When space runs out, Rotate to play pauses the match or intro. Resume becomes available once the frame fits. The control deck is below the canvas, and the camera reserves space above the ball for the HUD. Safe-area insets protect controls from cutouts and the home indicator. All inputs still feed the same 120 Hz simulation.
+Home and menus support portrait and landscape, with scrollable content where needed. Touch gameplay uses landscape with at least a 500 × 300 CSS-pixel visible frame. When space runs out, Rotate to play pauses the match or intro. Resume becomes available once the frame fits. The translucent controls overlay the full-height court. The camera reserves space above the ball for the HUD. Safe-area insets protect controls from cutouts and the home indicator. All inputs still feed the same 120 Hz simulation.
 
 ### Mobile verification
 
@@ -76,16 +76,16 @@ Chrome 153.0.8010.36 was tested with emulated touch and a desktop keyboard. Phys
 
 | Browser frame | Checks |
 | --- | --- |
-| 800 × 450 landscape | Both solo layouts, the full touch Tutorial, Quick Match and Rematch, and a City Cup semifinal started from the quarterfinal result fixture |
-| 1080 × 607 landscape | Full 2 Player match, two held joysticks with simultaneous Power taps, pointer capture across the center, and independent and simultaneous dives |
+| 800 × 450 landscape | Both solo Power corners, the full touch Tutorial, Quick Match and Rematch, and a City Cup semifinal started from the quarterfinal result fixture |
+| 1080 × 607 landscape | Full 2 Player match, both floating sticks with simultaneous Power taps, pointer capture across the center, and independent and simultaneous dives |
 | 667 × 375 landscape | Pause, rotation, focus loss, cancellation, return Home, a high lob, and two jumps using a seeded Double Jump pickup |
 | 360 × 780 and 390 × 844 portrait | Menu navigation, shop, settings, progression, results and standings. Rotate to play keeps the court paused |
 | 800 × 450 embedded | Touch gameplay fits inside the frame. Resizing the frame to portrait prompts rotation |
-| 1200 × 720 desktop | Keyboard movement, dive, Pause and keyboard help |
+| 1200 × 720 desktop | Mouse joystick, keyboard movement, dive, Pause and keyboard help |
 
 The Node suite and relative-base build passed. The production bundle opened the touch Tutorial under a nested URL.
 
-[Solo left](docs/mobile/solo-left.png) · [Solo right](docs/mobile/solo-right.png) · [2 Player](docs/mobile/two-player.png) · [Mobile results](docs/mobile/mobile-results.png)
+[Solo Power on left](docs/mobile/solo-left.png) · [Solo Power on right](docs/mobile/solo-right.png) · [2 Player](docs/mobile/two-player.png) · [Mobile results](docs/mobile/mobile-results.png)
 
 ## Simulation and feedback
 
@@ -167,7 +167,8 @@ All values use localStorage on the current origin. Reads and writes handle block
 | `volley-court` | Last confirmed manual court ID |
 | `volley-bot-ratings` | Per-mode and per-preset adaptation offsets, evidence and completed-match counts |
 | `volley-quick-court` | Last Quick Match court, used to exclude an immediate repeat |
-| `volley-touch-stick` | `left` (default) or `right` for solo touch play |
+| `volley-touch-power-side` | `left` or `right` for the solo Power button. Defaults to right |
+| `volley-touch-stick` | Legacy joystick position. If there is no saved Power position, Power appears on the opposite side |
 | `volley-key-bindings` | JSON array of physical key codes for both player slots and Pause |
 | `volley-volume` | Numeric string from 0 to 100 |
 | `volley-wardrobe` | Legacy JSON array of claimed kit names |

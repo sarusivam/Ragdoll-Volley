@@ -29,7 +29,8 @@ function needsLandscape() {
   const height = window.visualViewport?.height ?? innerHeight;
   return width <= height || width < 500 || height < 300;
 }
-const touch = createTouchControls($("#touch-controls"), clearInputs);
+const touch = createTouchControls($("#touch-controls"), $("#court"), clearInputs, enablePointerControls);
+let mouseOverlay = false;
 function clearInputs() {
   clock.held.clear();
   clock.pressed.clear();
@@ -39,7 +40,8 @@ function resetClock(paused = false) {
   clock.reset(paused);
   touch.clear();
 }
-let stickSide = read("touch-stick") === "right" ? "right" : "left";
+// Existing saves stored the joystick side, with Power on the opposite side.
+let powerSide = read("touch-power-side", read("touch-stick") === "right" ? "left" : "right") === "left" ? "left" : "right";
 const career = openCareer();
 const released = new Set(["survival", "chaos", "season", "roof", "rain"]);
 const preview = new URLSearchParams(location.search).get("prototype");
@@ -116,8 +118,7 @@ function showKeys(keys, cue = "") {
 function updateLesson() {
   const {index, state} = tutorial;
   const isTouch = supportsTouch();
-  const stick = stickSide + " joystick";
-  const power = (stickSide === "left" ? "right" : "left") + " Power button";
+  const power = powerSide + " Power button";
   const success = state === "success";
   const prompt = tutorial.hitNow;
   const icon = index === 7 ? "growth" : "";
@@ -137,7 +138,7 @@ function updateLesson() {
     if (isTouch) {
       $("#lesson-copy").textContent = opening.missed
         ? "Nudge right, then center the stick under the ring."
-        : "Drag the " + stick + " right to the ring. Contact is automatic.";
+        : "Press anywhere on the court and drag right to the ring.";
     } else {
       $("#lesson-copy").textContent = opening.missed
         ? controlCopy("Tap D briefly, then stop inside the ring.")
@@ -170,12 +171,12 @@ function updateLesson() {
   if (isTouch && !success) {
     const direction = tutorial.diveDirection > 0 ? "right" : "left";
     const instructions = {
-      2: "Push the " + stick + " up to meet the high feed.",
+      2: "Press the court and push up to meet the high feed.",
       3: "Wait for Now, then drag right and release.",
       4: "Wait for Now, then drag left and release.",
       5: "Tap the " + power + " when the ring turns green.",
       6: "Tap the " + power + " as the ring turns green, before contact.",
-      7: "Use the " + stick + " to return the ball into the Growth sticker.",
+      7: "Drag to get under the ball and return it into the Growth sticker.",
     };
     if (state !== "retry") {
       heading = { 2: "Push up to jump", 3: "Release to dive right", 4: "Release to dive left", 5: "Tap Power", 6: "Power before contact", 7: title }[index];
@@ -350,6 +351,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   intro = versusIntro ? mode === "local" || mode === "tournament" ? 2700 : 2100 : 0;
   versus.hidden = true;
   const demo = mode === "demo", first = mode === "first";
+  mouseOverlay = false;
   draw = courtRenderer(court);
   const kits = replay?.kits ?? (mode === "tournament" ? [appearance(duo[0]), cup.opponents[cup.wins]] :
     mode === "survival" ? [appearance(duo[0]), survivalOpponents[survival.beaten].kit] :
@@ -406,7 +408,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   if (tutorial) updateLesson();
   if (intro) showVersus(versus, draw, g, [courtNames[court] + " Court", g.roundName].filter(Boolean).join(" · "), skipIntro, supportsTouch());
   updateScoreboard(g);
-  touch.configure(mode === "local", stickSide);
+  touch.configure(mode === "local", powerSide);
   syncTouchSurface();
   if (!demo && (needsLandscape() || document.hidden)) pause();
 }
@@ -543,7 +545,7 @@ function controls() {
   if (supportsTouch()) {
     const instructions = document.createElement("p");
     instructions.className = "touch-help";
-    instructions.textContent = touchHelp;
+    instructions.textContent = g.mode === "local" ? "Each player starts on their half of the court. " + touchHelp : touchHelp;
     options.append(instructions);
   }
   const reference = document.createElement("div");
@@ -741,19 +743,19 @@ function settingsPanel() {
     const section = group("Touch Controls", "settings-touch");
     const help = document.createElement("p");
     help.className = "touch-help";
-    help.textContent = "Choose a solo layout. " + touchHelp;
+    help.textContent = "Choose a side for the solo Power button. " + touchHelp;
     const choices = document.createElement("div");
     choices.className = "touch-choices";
     for (const side of ["left", "right"]) {
       const button = document.createElement("button");
       button.type = "button";
-      button.append(touchLayoutPreview(side), side === "left" ? "Left-side joystick" : "Right-side joystick");
-      button.setAttribute("aria-pressed", String(stickSide === side));
+      button.append(touchLayoutPreview(side), side === "left" ? "Power on left" : "Power on right");
+      button.setAttribute("aria-pressed", String(powerSide === side));
       button.onclick = () => {
         clearInputs();
-        stickSide = side;
-        save("touch-stick", side);
-        touch.configure(g.mode === "local", side);
+        powerSide = side;
+        save("touch-power-side", side);
+        touch.configure(g.mode === "local", powerSide);
         lastLesson = null;
         if (tutorial) updateLesson();
         for (const choice of choices.children) choice.setAttribute("aria-pressed", String(choice === button));
@@ -1428,15 +1430,23 @@ menu.onclick = pause;
 $("#tutorial").onclick = () => start("tutorial");
 skip.onclick = leaveTutorial;
 
+function canShowPointerControls() {
+  return home.hidden && g.phase !== "finished" && !intro && !clock.paused && !needsLandscape();
+}
+function enablePointerControls(event) {
+  if (event.pointerType !== "mouse" || !canShowPointerControls() || rallyCountdown || dialog.open) return;
+  mouseOverlay = true;
+  syncTouchSurface();
+}
 function syncTouchSurface() {
-  const active = supportsTouch() && home.hidden && !needsLandscape();
-  const visible = active && g.phase !== "finished" && !intro && !clock.paused;
-  document.body.classList.toggle("touch-match", active);
-  document.body.classList.toggle("touch-device", supportsTouch());
+  const touchDevicePresent = supportsTouch();
+  const visible = (touchDevicePresent || mouseOverlay) && canShowPointerControls();
+  document.body.classList.toggle("touch-match", touchDevicePresent && home.hidden && !needsLandscape());
+  document.body.classList.toggle("touch-device", touchDevicePresent);
   touch.show(visible, visible && !rallyCountdown);
 }
 function resizeTouchSurface() {
-  if (!supportsTouch() && !document.body.classList.contains("touch-device")) return;
+  if (!mouseOverlay && !supportsTouch() && !document.body.classList.contains("touch-device")) return;
   clearInputs();
   syncTouchSurface();
   if (!home.hidden || g.phase === "finished") return;

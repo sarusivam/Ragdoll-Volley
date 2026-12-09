@@ -1843,7 +1843,7 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
   .pickup-guide { grid-template-columns: 1fr; }
 }
 
-/* The touch deck is outside the camera so even a low ball stays visible. */
+/* Touch controls float above the court inside the device safe area. */
 :root {
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -1852,64 +1852,41 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 }
 .touch-device {
   height: 100dvh;
-  --stick-size: clamp(72px, 19dvh, 106px);
-  --power-size: clamp(54px, 13dvh, 72px);
-  --touch-deck: calc(var(--stick-size) + 21px + var(--safe-b));
-}
-.touch-match {
-  background: repeating-linear-gradient(106deg, #fff0 0 48px, #c8e8ef0b 48px 51px),
-    linear-gradient(#294c5c, #152f3c);
 }
 .touch-match #court {
   width: calc(100% - var(--safe-l) - var(--safe-r));
-  height: calc(100% - var(--touch-deck) - var(--safe-t));
+  height: calc(100% - var(--safe-t) - var(--safe-b));
   margin: var(--safe-t) var(--safe-r) 0 var(--safe-l);
   touch-action: none;
   -webkit-touch-callout: none;
   user-select: none;
 }
 #touch-controls {
+  --stick-size: clamp(72px, 16dvh, 98px);
+  --power-size: clamp(54px, 13dvh, 72px);
   position: fixed;
-  inset: auto 0 0;
-  height: var(--touch-deck);
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  padding: 6px max(24px, calc(var(--safe-r) + 12px)) calc(7px + var(--safe-b))
-    max(24px, calc(var(--safe-l) + 12px));
-  border-top: 2px solid #102f40;
-  box-shadow: inset 0 2px #fff2ce35;
+  inset: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  pointer-events: none;
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
-#touch-controls[inert] { opacity: .55; }
-.touch-player {
-  --touch-team: var(--player-one);
-  display: flex;
-  align-items: center;
-  gap: clamp(10px, 1.35vw, 15px);
-}
-.touch-player[data-side="1"] { --touch-team: var(--player-two); flex-direction: row-reverse; }
+#touch-controls[inert] { opacity: .4; }
+.touch-player { --touch-team: var(--player-one); }
+.touch-player[data-side="1"] { --touch-team: var(--player-two); }
 .touch-player-label { display: none; }
-[data-local="true"] .touch-power { translate: 0 -6px; }
-[data-local="true"] .touch-player-label {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 24px;
-  margin-inline: 2px;
+#touch-controls[data-local="true"] .touch-player-label {
+  position: absolute;
+  display: block;
+  top: -13px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 5px;
+  border: 1px solid var(--ink);
   border-radius: 5px;
   background: var(--touch-team);
-  border: 2px solid var(--ink);
-  font: italic 900 14px/1 system-ui;
+  font: italic 900 11px/1 system-ui;
 }
-[data-local="false"] .touch-player {
-  grid-column: 1 / -1;
-  justify-content: space-between;
-}
-[data-local="false"][data-stick="right"] .touch-player { flex-direction: row-reverse; }
 
 .touch-stick, .touch-power {
   position: relative;
@@ -1952,8 +1929,25 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
   text-transform: uppercase;
 }
 .touch-power svg { width: 17px; height: 20px; fill: var(--ink); }
+#touch-controls .touch-stick {
+  position: absolute;
+  translate: -50% -50%;
+  opacity: .58;
+}
+#touch-controls .touch-power {
+  position: absolute;
+  right: clamp(15px, 3vw, 30px);
+  bottom: clamp(14px, 4dvh, 25px);
+  opacity: .86;
+}
+#touch-controls:not([inert]) .touch-power { pointer-events: auto; }
+#touch-controls[data-power="left"][data-local="false"] .touch-power,
+#touch-controls[data-local="true"] .touch-player[data-side="0"] .touch-power {
+  right: auto;
+  left: clamp(15px, 3vw, 30px);
+}
 #touch-controls .touch-power:hover:not(:disabled) { transform: none; background: var(--touch-team); }
-#touch-controls .touch-power.held { transform: translateY(3px); filter: brightness(1.2); box-shadow: 0 1px var(--ink); }
+#touch-controls .touch-power.held { opacity: 1; transform: translateY(3px); filter: brightness(1.2); box-shadow: 0 1px var(--ink); }
 
 .touch-device button { touch-action: manipulation; }
 .touch-device :is(#menu, #practice-retry, #skip-lesson, #back, dialog button, #versus button) { min-height: 44px; }
@@ -1988,15 +1982,17 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
   --touch-team: #ffc47f;
   --stick-size: 32px;
   --power-size: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 7px;
+  position: relative;
+  display: block;
+  height: 54px;
   margin-bottom: 7px;
+  border: 1px solid var(--ink);
   border-radius: 6px;
-  background: #294c5c;
+  background: linear-gradient(#8ed9eb 0 70%, #e9be8b 70%);
 }
-.touch-preview[data-stick="right"] { flex-direction: row-reverse; }
+.touch-preview .touch-stick { position: absolute; top: 7px; left: calc(50% - 16px); opacity: .6; }
+.touch-preview .touch-power { position: absolute; right: 6px; bottom: 5px; }
+.touch-preview[data-power="left"] .touch-power { left: 6px; right: auto; }
 .touch-preview .touch-power svg { width: 10px; height: 13px; }
 .touch-device dialog {
   inset: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);

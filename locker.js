@@ -367,7 +367,7 @@ function matchup(root, draw, game, info, skip, touch) {
   if (touch && game.mode === "local") {
     const hint = document.createElement("p");
     hint.className = "matchup-touch-hint";
-    hint.textContent = "P1 controls on the left · P2 controls on the right";
+    hint.textContent = "Press your half to move · P1 left · P2 right";
     poster.append(title, athletes, hint, button);
   } else poster.append(title, athletes, button);
   root.append(backdrop, poster);
