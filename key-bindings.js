@@ -1,11 +1,11 @@
 export const actions = ["Move left", "Move right", "Jump", "Dive", "Power shot"];
 export const defaults = Object.freeze([
   "KeyA", "KeyD", "KeyW", "KeyS", "Space",
-  "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Period", "KeyP",
+  "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ShiftRight", "KeyP",
 ]);
 
 const specialKeys = {
-  ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "Space",
+  ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "Space", ShiftRight: "Right Shift",
   Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
   Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
 };

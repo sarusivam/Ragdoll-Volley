@@ -51,7 +51,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 | Move | A / D | Left / Right arrows |
 | Jump | W | Up arrow |
 | Dive | S | Down arrow |
-| Power | Space | Period |
+| Power | Space | Right Shift |
 | Pause | P or Pause button | P or Pause button |
 | Skip versus | Enter or Skip button | Enter or Skip button |
 

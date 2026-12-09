@@ -22,3 +22,12 @@ test("invalid, reserved, or duplicate saved keys fall back to defaults", () => {
   assert.deepEqual(readBindings("{"), defaults);
   assert.deepEqual(readBindings("[]"), defaults);
 });
+
+test("Player 2 defaults to Right Shift and a saved Period binding still works", () => {
+  assert.equal(readBindings(null)[9], "ShiftRight");
+  assert.equal(keyName("ShiftRight"), "Right Shift");
+  assert.ok(isBindable("ShiftRight"));
+  const prior = [...defaults];
+  prior[9] = "Period";
+  assert.deepEqual(readBindings(JSON.stringify(prior)), prior);
+});
