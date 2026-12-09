@@ -71,16 +71,6 @@ export function courtAudio() {
     victory: [392,494,587,784],
     champion: [392,494,587,784,988,1175,1568],
   };
-  function whistle(time, duration) {
-    // Two close pitches beat together, with a little filtered breath underneath.
-    tone(time, 2220, 2395, duration, .13, "sine", .018);
-    tone(time + .006, 2255, 2425, duration - .006, .09, "sine", .022);
-    const breath = ctx.createBiquadFilter();
-    breath.type = "bandpass";
-    breath.frequency.value = 2350;
-    breath.Q.value = 2;
-    voice(noiseSource(), breath, time, duration, .023, .13);
-  }
   let hoverAt = -1;
   function play(event, count) {
     if (ctx?.state !== "running" || volume === 0) return;
@@ -88,11 +78,9 @@ export function courtAudio() {
     if (event === "countdown") {
       const pitch = 410 + (3 - count) * 48;
       tone(t, pitch, pitch * .72, .08, .105, "triangle", .004);
-    } else if (event === "serve") {
-      whistle(t, .31);
-    } else if (event === "point") {
-      whistle(t, .15);
-      whistle(t + .19, .19);
+    } else if (event === "matchStart") {
+      [392, 523, 659].forEach((pitch, i) =>
+        tone(t + i * .045, pitch, pitch, .18, .15, "triangle", .004));
     } else if (tunes[event]) {
       if (event === "hover") {
         if (t-hoverAt < .12) return;

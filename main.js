@@ -1551,7 +1551,8 @@ function simulate() {
       return;
     }
   } else g.step(input);
-  if ((g.competitive || g.mode === "endless") && before === "serve" && g.phase === "live") sound.play("serve");
+  if ((g.competitive || g.mode === "endless") && before === "serve" && g.phase === "live" &&
+      g.score[0] === 0 && g.score[1] === 0) sound.play("matchStart");
   if (wasLive && ["point", "won"].includes(g.phase)) {
     (g.quickCoach ?? g.botCoach)?.point(g.score, g.server, g.rallyReturns[0]);
   }
