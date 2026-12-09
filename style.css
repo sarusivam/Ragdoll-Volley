@@ -1808,11 +1808,9 @@ dialog[data-panel=chaos] p { margin: 0; font-size: 14px; }
   .season-summary { flex-wrap: wrap; }
 }
 
-#lesson-icon { float: right; margin-left: 7px; }
-.lesson-pickup { display: block; width: 42px; height: 42px; }
 dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 [data-panel=power-ups] h2 { margin-bottom: 8px; }
-.pickup-success { margin: 0; color: #285638; font-weight: 850; }
+.pickup-instruction { margin: 0; color: #285638; font-weight: 850; }
 .pickup-guide {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

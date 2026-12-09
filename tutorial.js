@@ -16,7 +16,6 @@ export const lessons = [
   ["Dive left", "A + S", "Hold A and tap S to scoop the ball on your left."],
   ["Power shot", "Space", "The ball will pause above you. Tap Space once to smash it over the net."],
   ["Your turn", "Space", "The ball will slow down. Tap Space when the ring turns green, before the ball touches you."],
-  ["Collect Growth", "A + D", "Get under the ball and return it into the jersey sticker."],
 ];
 
 // Each exercise runs the same player controls and collision solver as a match.
@@ -27,7 +26,6 @@ export class Tutorial {
     this.index = 0;
     this.opening = openWithReturn ? new FirstReturn(game) : null;
     this.openingHold = 0;
-    this.pickupMissed = false;
     if (this.opening) this.state = "ready";
     else this.prepare();
   }
@@ -39,13 +37,6 @@ export class Tutorial {
     this.feedback = "";
     this.slowTick = 0;
     this.elapsed = 0;
-    if (this.index >= 7) {
-      const x = this.pickupMissed ? 326 : 355;
-      Body.setPosition(game.ball, { x, y: 142 });
-      game.pickup = { type: "growth", x: x + 23, y: 278, remainingMs: T.pickupLifetimeMs };
-      this.state = "falling";
-      return;
-    }
     this.target = [452, 305, 305, 456, 154, 305, 305][this.index];
     const ball = game.ball;
     Body.setPosition(ball, {x: this.target, y: this.touch && this.index === 2 ? 192 : 76});
@@ -64,22 +55,6 @@ export class Tutorial {
     return this.state === "prompt" ||
       (this.index === 6 && this.state === "falling" && this.game.ball.position.y >= 215);
   }
-  stepPickup(input) {
-    const g = this.game;
-    if (this.state === "retry") {
-      if (this.elapsed >= 650) this.prepare();
-      return;
-    }
-    g.step([{ ...input, move: input.move ?? 0 }]);
-    if (g.phase === "live") g.updatePickup();
-    if (g.pickupBurst) {
-      this.state = "done";
-    } else if (g.phase === "point" || !g.pickup) {
-      this.pickupMissed = true;
-      this.state = "retry";
-      this.elapsed = 0;
-    }
-  }
   step(input) {
     if (this.opening) {
       this.opening.step(input);
@@ -94,7 +69,6 @@ export class Tutorial {
     if (this.state === "done") return;
     const g = this.game, ball = g.ball, player = g.players[0];
     this.elapsed += T.dt;
-    if (this.index === 7) { this.stepPickup(input); return; }
     if (this.state === "success" || this.state === "retry") {
       if (this.state === "retry" && input.power && this.feedback === "Missed the cue")
         this.feedback = "Too late";

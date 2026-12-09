@@ -91,7 +91,6 @@ function action(label, fn, style = "") {
 let cup = createCup(0);
 const coach = document.querySelector("#coach");
 const skip = document.querySelector("#skip-lesson");
-const lessonIcon = $("#lesson-icon");
 const keycap = document.querySelector("#lesson-key");
 let tutorial, lastLesson;
 const cueKeys = ["A", "D", "W", "S", "Space"];
@@ -121,12 +120,6 @@ function updateLesson() {
   const power = powerSide + " Power button";
   const success = state === "success";
   const prompt = tutorial.hitNow;
-  const icon = index === 7 ? "growth" : "";
-  lessonIcon.hidden = !icon;
-  if (lessonIcon.dataset.icon !== icon) {
-    lessonIcon.dataset.icon = icon;
-    lessonIcon.replaceChildren(...(icon ? [draw.icon(icon, "lesson-pickup")] : []));
-  }
   if (tutorial.opening) {
     const opening = tutorial.opening;
     const token = opening.state === "done" ? "success" : opening.missed ? "miss" : "start";
@@ -158,16 +151,14 @@ function updateLesson() {
   coach.dataset.state = state;
   document.querySelector("#lesson-stage").textContent = "Lesson " + index + " of " + (lessons.length - 1);
   let heading = success ?
-    ["Great run!", "Nice footwork!", "Good jump!", "Nice save!", "Great save!", "Strong hit!", "Good timing!"][index] ?? "Pickup collected!" : tutorial.feedback || (state === "retry" ? "Try again" : title);
+    ["Great run!", "Nice footwork!", "Good jump!", "Nice save!", "Great save!", "Strong hit!", "Good timing!"][index] : tutorial.feedback || (state === "retry" ? "Try again" : title);
   $("#lesson-copy").hidden = success;
-  let instruction = controlCopy(index === 7 && state === "retry"
-    ? "Stay under the next ball. It will drop closer to you."
-    : state === "retry"
+  let instruction = controlCopy(state === "retry"
     ? tutorial.diveDirection ? copy : tutorial.feedback === "Too early"
       ? "Release Space and wait for the green ring before tapping again."
       : "Tap Space as soon as the ring turns green. Try again!"
     : copy);
-  const waiting = index >= 3 && index < 7 && !prompt;
+  const waiting = index >= 3 && !prompt;
   if (isTouch && !success) {
     const direction = tutorial.diveDirection > 0 ? "right" : "left";
     const instructions = {
@@ -176,15 +167,14 @@ function updateLesson() {
       4: "Wait for Now, then drag left and release.",
       5: "Tap the " + power + " when the ring turns green.",
       6: "Tap the " + power + " as the ring turns green, before contact.",
-      7: "Drag to get under the ball and return it into the Growth sticker.",
     };
     if (state !== "retry") {
-      heading = { 2: "Push up to jump", 3: "Release to dive right", 4: "Release to dive left", 5: "Tap Power", 6: "Power before contact", 7: title }[index];
+      heading = { 2: "Push up to jump", 3: "Release to dive right", 4: "Release to dive left", 5: "Tap Power", 6: "Power before contact" }[index];
       instruction = instructions[index];
     } else {
       instruction = index === 2 ? "Push up as the ball drops toward the ring."
         : tutorial.diveDirection ? "Wait for Now. Drag " + direction + " briefly, then release."
-        : index < 7 ? "Wait for the green ring, then tap Power." : "Stay under the next ball. It drops closer to you.";
+        : "Wait for the green ring, then tap Power.";
     }
   }
   $("#lesson-title").textContent = heading;
@@ -207,7 +197,7 @@ function openPowerUpGuide() {
 }
 
 function powerUpGuide() {
-  const collected = modeText("p", "Growth collected!", "pickup-success");
+  const instruction = modeText("p", "You can collect power-ups by hitting the ball into them.", "pickup-instruction");
   const list = document.createElement("ul");
   list.className = "pickup-guide";
   for (const [type, name, description] of pickupTips) {
@@ -227,7 +217,7 @@ function powerUpGuide() {
     syncTouchSurface();
   }, "primary");
   footer.append(next);
-  options.append(collected, list, footer);
+  options.append(instruction, list, footer);
 }
 function leaveTutorial() {
   rememberTutorial();
@@ -1662,7 +1652,7 @@ if (import.meta.env.DEV && previewId !== null) {
     }
     if (mode === "tutorial") {
       tutorial.opening = null;
-      tutorial.index = 7;
+      tutorial.index = lessons.length;
       tutorial.state = "done";
       g.phase = "finished";
       draw(g, tutorial, 0);

@@ -828,7 +828,7 @@ export function renderer(canvas, court = "beach") {
       }
       person(p, true, g.mode !== "demo");
       if (g.mode === "demo") c.globalAlpha = .26;
-      if (g.phase === "live" && (!tutorial || tutorial.index >= 7) && g.mode !== "demo") {
+      if (g.phase === "live" && !tutorial && g.mode !== "demo") {
         const cueY = Math.min(455, H - 32 * scale / zoom);
         playerCues(p, cueY);
 
@@ -836,7 +836,7 @@ export function renderer(canvas, court = "beach") {
     });
     c.restore();
     if (g.mode !== "demo" && !g.landing) drawContactCallout(g, now, reduced, scale, w, h, safeTop);
-    if (tutorial && tutorial.index < 7) drawLesson(g, tutorial.opening ?? tutorial);
+    if (tutorial && tutorial.state !== "done") drawLesson(g, tutorial.opening ?? tutorial);
     if (g.phase !== "feed" && (!tutorial || tutorial.opening || tutorial.index >= 3 || (tutorial.touch && tutorial.index === 2))) {
       c.save();
       if (g.mode === "demo") c.globalAlpha = .3;
