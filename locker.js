@@ -1,40 +1,50 @@
+import { gameStorage } from "./storage.js";
 import { homeKits } from "./tournament.js";
+import { shopKits, starterKits } from "./jerseys.js";
+import { buyJersey } from "./progression.js";
+import { coinAmount, walletCounter } from "./rewards-ui.js";
 
-const specials = [
-  { name: "Frost Peak", number: "12", shirt: "#effaff", trim: "#2562d4", shorts: "#173673", pattern: "peaks" },
-  { name: "Tiger Club", number: "88", shirt: "#ff9428", trim: "#2b2330", shorts: "#312837", pattern: "tiger" },
-  { name: "Night Sky", number: "09", shirt: "#222052", trim: "#f8ce62", shorts: "#443386", pattern: "stars" },
-  { name: "Mint Rally", number: "35", shirt: "#86f1bc", trim: "#006754", shorts: "#075448", pattern: "racing" },
-  { name: "Red Ace", number: "07", shirt: "#d52c39", trim: "#fff4cf", shorts: "#352b42", pattern: "diamonds" },
-  { name: "Blue Pixel", number: "64", shirt: "#2449b1", trim: "#44edff", shorts: "#12265f", pattern: "pixel" },
-  { name: "Lemon Drop", number: "53", shirt: "#ffe541", trim: "#753097", shorts: "#532072", pattern: "dots" },
-  { name: "Miami Vice", number: "96", shirt: "#fc5f9c", trim: "#92fff1", shorts: "#143459", pattern: "split" },
-  { name: "Solar Flare", shorts: "#693435", number: "27", shirt: "#a94e36", trim: "#ffce57", skin: "#724a38", hair: "#302927", pattern: "sunburst" },
-  { name: "Deep Current", shorts: "#202e54", number: "33", shirt: "#304a83", trim: "#82ebda", skin: "#d3a077", hair: "#51382d", pattern: "current" },
-  { name: "Pink Sands", shorts: "#713651", number: "44", shirt: "#bd567f", trim: "#ffdfae", skin: "#a66c54", hair: "#4b3340", pattern: "doubleHoop" },
-  { name: "Black Gold", shorts: "#191a22", number: "10", shirt: "#191a22", trim: "#f4c45c", pattern: "gilded" },
-  { name: "Reef Break", shorts: "#15545a", number: "24", shirt: "#007e88", trim: "#a8f3b5", pattern: "wave" },
-  { name: "Voltage", shorts: "#382964", number: "77", shirt: "#6042ae", trim: "#deff71", pattern: "bolt" },
-  { name: "Cherry Check", shorts: "#651f37", number: "19", shirt: "#af254d", trim: "#ffb9ad", pattern: "check" },
-];
 function read(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  try { return JSON.parse(gameStorage().getItem(key)) ?? fallback; } catch { return fallback; }
 }
 function save(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+  try { gameStorage().setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 const stored = read("volley-wardrobe", []);
 const owned = new Set(Array.isArray(stored) ? stored : []);
-export const roster = () => [...homeKits, ...specials.filter(kit => owned.has(kit.name))];
+let careerStore;
 const profiles = read("volley-duo", []);
+const legacyOrchid = persist => {
+  try {
+    const key = "volley-locker-edition";
+    const edition = gameStorage().getItem(key);
+    if (edition) return edition === "legacy";
+    const old = ["tutorial", "career", "cup", "duo", "wardrobe", "court", "difficulty", "volume", "mute", "motion", "shake"]
+      .some(name => gameStorage().getItem("volley-" + name) !== null);
+    if (persist) gameStorage().setItem(key, old ? "legacy" : "current");
+    return old;
+  } catch { return false; }
+};
+export function roster() {
+  const paid = careerStore?.data.wallet.kits ?? [];
+  return [...starterKits, ...shopKits.filter(kit => kit.price && (owned.has(kit.name) || paid.includes(kit.id)))];
+}
 const tones = ["#f3c8a5", "#e6ad86", "#d3a077", "#bf805a", "#a66c54", "#86543e", "#724a38", "#50372e"];
-export const duo = [0, 1].map(i => {
-  const profile = profiles?.[i];
-  const kit = roster().find(item => item.name === profile?.kit) ?? homeKits[i];
-  const skin = tones.includes(profile?.skin) ? profile.skin : kit.skin ?? homeKits[i].skin;
-  return { name: typeof profile?.name === "string" ? profile.name.slice(0,18) : "", kit, skin,
-    hair: typeof profile?.hair === "string" && /^#[0-9a-f]{6}$/i.test(profile.hair) ? profile.hair : kit.hair ?? homeKits[i].hair };
-});
+export const duo = [];
+export function loadLocker(store) {
+  if (legacyOrchid(Boolean(store)) || (Array.isArray(profiles) && profiles.some(profile => profile?.kit === "Orchid"))) {
+    owned.add("Orchid");
+  }
+  careerStore = store;
+  for (const i of [0, 1]) {
+    const profile = profiles?.[i];
+    const kit = roster().find(item => item.name === profile?.kit) ?? homeKits[i];
+    const skin = tones.includes(profile?.skin) ? profile.skin : kit.skin ?? homeKits[i].skin;
+    duo[i] = { name: typeof profile?.name === "string" ? profile.name.slice(0,18) : "", kit, skin,
+      hair: typeof profile?.hair === "string" && /^#[0-9a-f]{6}$/i.test(profile.hair) ? profile.hair : kit.hair ?? homeKits[i].hair };
+  }
+}
+loadLocker();
 export const appearance = (player, kit = player.kit) => ({ ...kit, skin: player.skin, hair: player.hair });
 const hairColors = [
   ["Black", "#322c34"], ["Dark brown", "#533829"], ["Auburn", "#99482f"],
@@ -73,7 +83,7 @@ export function appearancePickers(player, refresh, label) {
 }
 export const playerName = i => duo[i].name.trim() || "Player " + (i + 1);
 function remember() {
-  save("volley-duo", duo.map(p => ({ name: p.name, kit: p.kit.name, skin: p.skin, hair: p.hair })));
+  return save("volley-duo", duo.map(p => ({ name: p.name, kit: p.kit.name, skin: p.skin, hair: p.hair })));
 }
 function picture(draw, kit, side = 0) {
   const canvas = document.createElement("canvas");
@@ -82,112 +92,280 @@ function picture(draw, kit, side = 0) {
   draw.portrait(canvas, kit, true, side);
   return canvas;
 }
-export function shopPanel(root, draw) {
+export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
   const bar = document.createElement("div");
   bar.className = "shop-bar";
+  bar.setAttribute("role", "group");
+  bar.setAttribute("aria-label", "Player locker");
+  const wallet = walletCounter(careerStore);
   const count = document.createElement("span");
+  count.className = "shop-count";
   count.setAttribute("role", "status");
   const shelf = document.createElement("div");
   shelf.className = "shop-grid";
-  let side = 0;
+  shelf.tabIndex = 0;
+  shelf.setAttribute("role", "region");
+  shelf.setAttribute("aria-label", "Jersey collection");
+  const model = document.createElement("section");
+  model.className = "locker-preview";
+  const player = document.createElement("h3");
+  const equipped = document.createElement("p");
+  equipped.className = "locker-equipped";
+  const selection = document.createElement("p");
+  selection.className = "locker-selection";
+  selection.setAttribute("role", "status");
+  const receipt = document.createElement("p");
+  receipt.className = "locker-receipt";
+  receipt.setAttribute("role", "status");
+  const avatar = picture(draw, appearance(duo[side]), side);
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "primary locker-action";
+  const previews = duo.map(profile => profile.kit);
   const tabs = duo.map((_, i) => {
     const tab = document.createElement("button");
-    tab.textContent = "Player " + (i + 1);
-    tab.onclick = () => { side = i; refresh(); };
+    tab.type = "button";
+    const thumbnail = document.createElement("canvas");
+    thumbnail.width = thumbnail.height = 100;
+    thumbnail.setAttribute("aria-hidden", "true");
+    const label = document.createElement("b");
+    label.textContent = "Player " + (i + 1);
+    tab.append(thumbnail, label);
+    tab.onclick = () => {
+      if (side === i) return;
+      side = i;
+      previews[side] = duo[side].kit;
+      receipt.textContent = "";
+      shelf.scrollTop = 0;
+      editProfile();
+      refresh();
+    };
     return tab;
   });
-  bar.append(...tabs, count);
-  const kits = [...specials, ...homeKits];
-  const actions = kits.map(kit => {
-    const card = document.createElement("article");
+  bar.append(...tabs, count, wallet.root);
+  model.append(player, equipped, avatar, selection, action, receipt);
+  const collection = document.createElement("div");
+  collection.className = "shop-collection";
+  const filters = document.createElement("div");
+  filters.className = "shop-filters records-tabs";
+  filters.setAttribute("role", "group");
+  filters.setAttribute("aria-label", "Filter jerseys");
+  let filter = "Available";
+  for (const label of ["Available", "Owned", "Appearance"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.onclick = () => {
+      filter = label;
+      shelf.scrollTop = 0;
+      receipt.textContent = "";
+      if (label === "Appearance") editProfile();
+      if (label === "Owned" && !roster().includes(previews[side])) previews[side] = duo[side].kit;
+      refresh();
+    };
+    filters.append(button);
+  }
+  const empty = document.createElement("p");
+  empty.textContent = "No jerseys in this filter.";
+  const profileEditor = document.createElement("section");
+  profileEditor.className = "shop-profile-editor";
+  profileEditor.setAttribute("aria-label", "Player appearance");
+  collection.append(filters, shelf, empty, profileEditor);
+
+  function editProfile() {
+    const profile = duo[side];
+    const label = document.createElement("label");
+    label.textContent = "Player " + (side + 1) + " Name";
+    const input = document.createElement("input");
+    input.maxLength = 18;
+    input.value = profile.name;
+    input.placeholder = "Player " + (side + 1);
+    input.oninput = () => {
+      profile.name = input.value;
+      player.textContent = playerName(side);
+      remember();
+    };
+    label.append(input);
+    profileEditor.replaceChildren(label, appearancePickers(profile, refresh, "Player " + (side + 1)));
+  }
+
+  const sections = Object.fromEntries(["Owned", "Available"].map(label => {
+    const section = document.createElement("section");
+    section.setAttribute("aria-label", label + " jerseys");
+    const grid = document.createElement("div");
+    grid.className = "shop-card-grid";
+    section.append(grid);
+    shelf.append(section);
+    return [label, { section, grid }];
+  }));
+  const kits = shopKits;
+  const cards = kits.map((kit, index) => {
+    const card = document.createElement("button");
+    card.type = "button";
     card.className = "shop-card";
+    card.dataset.order = index;
     card.style.setProperty("--swatch", kit.shirt);
-    const name = document.createElement("h3");
-    name.textContent = kit.name;
+    const status = document.createElement("span");
+    status.className = "shop-kit-status";
     const shirt = document.createElement("canvas");
     shirt.width = shirt.height = 240;
     shirt.setAttribute("aria-hidden", "true");
     draw.uniform(shirt, kit);
-    const action = document.createElement("button");
-    action.onclick = () => {
-      if (!homeKits.includes(kit) && !owned.has(kit.name)) {
-        owned.add(kit.name);
-        save("volley-wardrobe", [...owned]);
-      }
-      duo[side].kit = kit;
-      remember();
-      refresh();
-    };
-    card.append(shirt, name, action);
-    shelf.append(card);
-    return action;
+    card.onclick = () => { previews[side] = kit; receipt.textContent = ""; refresh(); };
+    card.append(shirt, status);
+    return { card, status, kit };
   });
+
   function refresh() {
-    tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === side)));
-    const unlocked = roster();
+    const profile = duo[side], unlocked = roster();
+    const kit = previews[side];
+    const wearing = kit === profile.kit;
+    draw.portrait(avatar, appearance(profile, kit), true, side);
+    model.dataset.side = side;
+    player.textContent = playerName(side);
+    equipped.textContent = wearing ? "Equipped jersey" : "Previewing jersey";
+    selection.textContent = "";
+    const forSale = !unlocked.includes(kit);
+    const short = forSale ? Math.max(0, kit.price - careerStore.data.wallet.coins) : 0;
+    action.textContent = wearing ? "Equipped" : !forSale ? "Equip jersey" :
+      short ? "Need " + short + " more coins" : "Buy";
+    if (forSale) {
+      if (short) selection.append(coinAmount(kit.price));
+      if (!short) action.append(" · ", coinAmount(kit.price));
+    }
+    action.hidden = filter === "Appearance";
+    action.setAttribute("aria-disabled", String(wearing || short > 0));
+    profileEditor.hidden = filter !== "Appearance";
+    shelf.hidden = filter === "Appearance";
+    tabs.forEach((tab, i) => {
+      tab.setAttribute("aria-pressed", String(i === side));
+      draw.uniform(tab.querySelector("canvas"), duo[i].kit);
+    });
     count.textContent = unlocked.length + " / " + kits.length + " owned";
-    actions.forEach((action, i) => {
-      const kit = kits[i];
-      action.disabled = duo[side].kit === kit;
-      action.textContent = action.disabled ? "Equipped ✓" : unlocked.includes(kit) ? "Equip" : "Equip free";
-      action.setAttribute("aria-label", action.textContent + " " + kit.name + " #" + kit.number);
-    });
+    wallet.update();
+    for (const button of filters.children) button.setAttribute("aria-pressed", String(button.textContent === filter));
+    for (const { card, status, kit: item } of cards) {
+      const group = unlocked.includes(item) ? "Owned" : "Available";
+      const state = item === profile.kit ? "Equipped" : group;
+      card.dataset.state = state.toLowerCase();
+      card.setAttribute("aria-pressed", String(item === kit));
+      if (group === "Available") status.replaceChildren(coinAmount(item.price));
+      else status.textContent = state;
+      card.setAttribute("aria-label", "Jersey " + item.number + ", " + state + (group === "Available" ? ", " + item.price + " coins" : ""));
+      const target = sections[group].grid;
+      if (card.parentElement !== target) {
+        const next = [...target.children].find(sibling => Number(sibling.dataset.order) > Number(card.dataset.order));
+        target.insertBefore(card, next ?? null);
+      }
+    }
+    for (const [label, { section, grid }] of Object.entries(sections)) {
+      section.hidden = !grid.childElementCount || filter !== label;
+    }
+    empty.hidden = filter === "Appearance" || Object.values(sections).some(({ section }) => !section.hidden);
   }
+  // Ignore the second click of a double-click on Buy after it becomes Equip.
+  let lastBuy = -Infinity;
+  action.onclick = event => {
+    const kit = previews[side];
+    if (duo[side].kit === kit || (event.detail > 1 && performance.now() - lastBuy < 650)) return;
+    if (!roster().includes(kit)) {
+      const outcome = careerStore.transact(data => buyJersey(data, kit.id));
+      if (outcome.status === "saved") {
+        lastBuy = performance.now();
+        filter = "Owned";
+        shelf.scrollTop = 0;
+        receipt.textContent = "Jersey unlocked · −" + outcome.amount + " coins";
+        updateHomeWallet();
+      } else if (outcome.status === "failed") {
+        receipt.textContent = "Couldn’t save the purchase. Try again.";
+      } else if (outcome.status === "unaffordable") {
+        receipt.textContent = "Earn more coins to unlock this jersey.";
+      }
+      refresh();
+      return;
+    }
+    duo[side].kit = kit;
+    receipt.textContent = remember() ? "Jersey equipped for " + playerName(side) :
+      "Equipped for this session only.";
+    refresh();
+  };
   refresh();
-  root.append(bar, shelf);
+  root.append(bar, model, collection);
 }
-export function setupPanel(root, draw, onStart) {
-  const cards = document.createElement("div");
-  cards.className = "duo-grid";
-  duo.forEach((p, i) => {
-    const card = document.createElement("section");
-    card.className = "duo-card";
-    card.innerHTML = '<div class="kit-art"></div><label></label><div class="kit-choice"><button type="button">‹</button><b></b><button type="button">›</button></div>';
-    const label = card.querySelector("label");
-    const input = document.createElement("input");
-    input.maxLength = 18;
-    input.setAttribute("aria-label", "Player " + (i + 1) + " name");
-    input.value = playerName(i);
-    input.placeholder = "Player " + (i + 1);
-    input.oninput = () => { p.name = input.value; remember(); };
-    label.append(input);
-    const preview = picture(draw, appearance(p), i);
-    card.querySelector(".kit-art").append(preview);
-    const refresh = () => {
-      draw.portrait(preview, appearance(p), true, i);
-      card.querySelector("b").textContent = p.kit.name;
-    };
-    card.querySelectorAll("button").forEach((btn, j) => {
-      btn.setAttribute("aria-label", (j ? "Next" : "Previous") + " kit for Player " + (i + 1));
-      btn.onclick = () => {
-        const kits = roster();
-        p.kit = kits[(kits.indexOf(p.kit) + (j ? 1 : -1) + kits.length) % kits.length];
-        remember(); refresh();
-      };
-    });
-    card.append(appearancePickers(p, refresh, "Player " + (i + 1)));
-    card.querySelector("b").textContent = p.kit.name;
-    cards.append(card);
-  });
-  const play = document.createElement("button");
-  play.className = "primary cup-start";
-  play.textContent = "Choose map";
-  play.onclick = onStart;
-  root.append(cards, play);
-}
-export function showVersus(root, draw) {
+export function showVersus(root, draw, game, info, skip) {
   root.replaceChildren();
-  duo.forEach((p, i) => {
+  const illustratedMatchup = ["local", "tournament", "survival", "season"].includes(game.mode);
+  root.classList.toggle("local-versus", illustratedMatchup);
+  root.classList.toggle("survival-versus", game.mode === "survival");
+  root.style.setProperty("--pressure", game.survivalRound ?? 0);
+  if (illustratedMatchup) {
+    matchup(root, draw, game, info, skip);
+    return;
+  }
+  game.players.forEach((player, i) => {
     const side = document.createElement("div");
     side.className = "vs-side";
     const name = document.createElement("strong");
-    name.textContent = playerName(i);
-    side.append(picture(draw, appearance(p), i), name);
+    name.textContent = game.names[i];
+    const hint = document.createElement("small");
+    hint.textContent = i ? game.mode === "local" ? "← → Move / ↑ Jump / ↓ Dive / . Power" : game.difficulty : "A D Move / W Jump / S Dive / Space Power";
+    side.append(picture(draw, player.kit, i), name, hint);
     root.append(side);
   });
   const stamp = document.createElement("b");
   stamp.className = "vs-stamp";
   stamp.textContent = "VS";
-  root.append(stamp);
+  const title = document.createElement("span");
+  title.textContent = info;
+  const button = document.createElement("button");
+  button.textContent = "Skip (Enter)";
+  button.onclick = skip;
+  root.append(stamp, title, button);
   root.hidden = false;
+  button.focus();
+}
+
+
+function matchup(root, draw, game, info, skip) {
+  const backdrop = document.createElement("canvas");
+  backdrop.width = 1200;
+  backdrop.height = 480;
+  backdrop.className = "matchup-court";
+  backdrop.setAttribute("aria-hidden", "true");
+  draw.preview(backdrop);
+
+  const poster = document.createElement("div");
+  poster.className = "matchup-poster";
+  const title = document.createElement("h2");
+  title.textContent = info;
+  title.className = "matchup-title";
+  const athletes = document.createElement("div");
+  athletes.className = "matchup-athletes";
+
+  for (const [i, player] of game.players.entries()) {
+    const card = document.createElement("figure");
+    card.className = "matchup-player";
+    card.dataset.side = i;
+    const caption = document.createElement("figcaption");
+    const marker = document.createElement("span");
+    marker.className = "matchup-marker";
+    marker.textContent = "P" + (i + 1);
+    const name = document.createElement("strong");
+    name.textContent = game.names[i];
+    caption.append(marker, name);
+    card.append(picture(draw, player.kit, i), caption);
+    athletes.append(card);
+  }
+
+  const stamp = document.createElement("b");
+  stamp.className = "matchup-vs";
+  stamp.textContent = "VS";
+  athletes.append(stamp);
+  const button = document.createElement("button");
+  button.textContent = "Skip";
+  button.onclick = skip;
+  poster.append(title, athletes, button);
+  root.append(backdrop, poster);
+  root.hidden = false;
+  button.focus();
 }

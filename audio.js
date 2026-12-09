@@ -1,6 +1,7 @@
 // All sounds are synthesized locally once the browser receives a user gesture.
 export function courtAudio() {
   let ctx, output, noise, breeze, windGain;
+  const voices = new Set();
   let volume = 1;
   let lastTing = -Infinity;
   function noiseSource() {
@@ -31,13 +32,15 @@ export function courtAudio() {
     }
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
   }
-  function wind(speed) {
+  function wind(speed, rain = false) {
     if (ctx?.state !== "running") return;
     const strength = Math.max(0, Math.min(1, (speed - 12) / 9));
     breeze.frequency.setTargetAtTime(580 + strength * 1650, ctx.currentTime, 0.055);
-    windGain.gain.setTargetAtTime(strength * 0.24, ctx.currentTime, 0.065);
+    windGain.gain.setTargetAtTime(strength * 0.24 + (rain ? .035 : 0), ctx.currentTime, 0.065);
   }
   function voice(source, filter, time, duration, attack, volume) {
+    if (voices.size >= 64) return;
+    voices.add(source);
     const envelope = ctx.createGain();
     envelope.gain.setValueAtTime(0.0001, time);
     envelope.gain.exponentialRampToValueAtTime(volume, time + attack);
@@ -48,6 +51,7 @@ export function courtAudio() {
     source.start(time);
     source.stop(time + duration);
     source.onended = () => {
+      voices.delete(source);
       source.disconnect();
       filter?.disconnect();
       envelope.disconnect();
@@ -60,10 +64,26 @@ export function courtAudio() {
     osc.frequency.exponentialRampToValueAtTime(end, time + duration);
     voice(osc, null, time, duration, attack, volume);
   }
+  const tunes = {
+    select: [400,590], back: [470,310], hover: [350], expire: [520,340],
+    save: [220,440,660], power: [145,85], perfect: [145,85,880,1320],
+    victory: [392,494,587,784],
+    champion: [392,494,587,784,988,1175,1568],
+  };
+  let hoverAt = -1;
   function play(event) {
-    if (ctx?.state !== "running") return;
+    if (ctx?.state !== "running" || volume === 0) return;
     const t = ctx.currentTime;
-    if (event === "tap") {
+    if (tunes[event]) {
+      if (event === "hover") {
+        if (t-hoverAt < .12) return;
+        hoverAt = t;
+      }
+      const win = event === "champion" || event === "victory";
+      const hit = event === "power" || event === "perfect";
+      tunes[event].forEach((hz,i) => tone(t+i*(win ? .12 : .04),hz,hit && i < 2 ? 50 : hz*1.05,
+        win ? .38 : hit ? .17 : .085,event === "hover" ? .035 : hit && i < 2 ? .4 : .13,"triangle"));
+    } else if (event === "tap") {
       tone(t, 310, 116, 0.085, 0.28);
       const slap = ctx.createBiquadFilter();
       slap.type = "bandpass";
@@ -76,38 +96,31 @@ export function courtAudio() {
       tone(t, 1140, 1125, 0.26, 0.085);
       tone(t, 2640, 2610, 0.13, 0.032);
       tone(t, 3960, 3930, 0.055, 0.012);
+    } else if (event === "coin") {
+      tone(t, 1290, 1110, .105, .11);
+      tone(t + .036, 1770, 1630, .19, .095, "triangle");
+      tone(t + .041, 2630, 2420, .12, .025);
     } else if (event === "pickup") {
       [659, 831, 988, 1319].forEach((hz, i) =>
         tone(t + i * 0.047, hz, hz * 1.012, 0.23, 0.14, "triangle"));
-    } else if (event === "point") {
-      // Layer a broad crowd swell, individual whoops and scattered handclaps.
-      const roar = ctx.createBiquadFilter();
-      roar.type = "bandpass";
-      roar.frequency.value = 1050;
-      roar.Q.value = 0.65;
-      voice(noiseSource(), roar, t, 1.5, 0.23, 0.46);
-      for (let i = 0; i < 8; i++) {
-        const start = t + Math.random() * 0.32;
-        const hz = 230 + Math.random() * 380;
-        const osc = ctx.createOscillator();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(hz, start);
-        osc.frequency.exponentialRampToValueAtTime(hz * 1.6, start + 0.24);
-        osc.frequency.exponentialRampToValueAtTime(hz * 0.9, start + 0.65);
-        voice(osc, null, start, 0.72, 0.15, 0.044);
-      }
-      for (let i = 0; i < 17; i++) {
-        const clap = ctx.createBiquadFilter();
-        clap.type = "highpass";
-        clap.frequency.value = 1450;
-        voice(noiseSource(), clap, t + 0.14 + i * 0.058 + Math.random() * 0.04,
-          0.07, 0.003, 0.13);
-      }
     }
   }
   function setVolume(value) {
     volume = value;
-    if (output) output.gain.setTargetAtTime(0.55 * volume, ctx.currentTime, 0.025);
+    if (!output) return;
+    output.gain.setTargetAtTime(0.55 * volume, ctx.currentTime, 0.025);
   }
-  return { unlock, play, wind, setVolume };
+  function safe(fn) {
+    return (...args) => { try { fn(...args); } catch {} };
+  }
+  return { unlock: safe(unlock), play: safe(play), wind: safe(wind), setVolume: safe(setVolume),
+    stop: safe(() => {
+      for (const source of voices) source.stop();
+      voices.clear();
+      if (windGain) {
+        windGain.gain.cancelScheduledValues(ctx.currentTime);
+        windGain.gain.value = 0;
+      }
+    }),
+    pause: safe(() => ctx?.suspend().catch(() => {})) };
 }

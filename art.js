@@ -39,8 +39,8 @@ export function renderer(canvas, court = "beach") {
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   if (court === "beach") {
   const sky = c.createLinearGradient(0, 0, 0, 262);
-  sky.addColorStop(0, "#a9deda");
-  sky.addColorStop(1, "#e0ecce");
+  sky.addColorStop(0, "#75d8ec");
+  sky.addColorStop(1, "#fff1c5");
   rect(0, 0, W, H, sky);
   oval(930, 89, 62, 62, "#f9e7a2");
   oval(930, 89, 51, 51, "#fff1b8");
@@ -66,7 +66,7 @@ export function renderer(canvas, court = "beach") {
     "M797 223 Q857 211 894 214 Q935 186 962 199 Q999 165 1028 177 Q1071 188 1096 204 Q1157 193 1200 203 L1200 232Z",
     "#accbb0",
   );
-  rect(0, 225, W, 91, "#72c9bf");
+  rect(0, 225, W, 91, "#32b7c2");
   rect(0, 226, W, 4, "#a3dacb");
   for (let i = 0; i < 130; i++) {
     const x = rnd() * W,
@@ -147,9 +147,93 @@ export function renderer(canvas, court = "beach") {
     [800, 112],
   ])
     path("M" + x + " " + y + "q4 -2 7 3q3 -6 8 -5", null, "#729989", 1.7);
+  } else if (court === "rain") {
+    const sky = c.createLinearGradient(0, 0, 0, 340);
+    sky.addColorStop(0, "#294b60");
+    sky.addColorStop(1, "#779e98");
+    rect(0, 0, W, H, sky);
+    path("M0 154Q102 100 222 178T427 167Q564 85 693 160T941 146Q1100 92 1200 151V315H0Z", "#426b6c");
+    path("M0 202Q120 129 240 206T463 208T752 196T1010 196Q1110 137 1200 185V327H0Z", "#315b59");
+    function rainforestTree(x, ground, scale, distant) {
+      c.save();
+      c.translate(x, ground);
+      c.scale(scale, scale);
+      const bark = distant ? "#406765" : "#263f3b";
+      const foliage = distant ? "#527e73" : "#205246";
+      const leaves = distant ? "#618c7d" : "#326e53";
+      path("M-30 0Q-12 -17 -10 -48L-8 -198H8L12 -50Q13 -19 34 0L12 -5 2 -13 -10 -5Z", bark);
+      path("M1 -62Q1 -97 7 -131L5 -181", null, distant ? "#527a73" : "#416254", 3);
+      path("M-3 -139Q-27 -163 -61 -178M5 -151Q30 -174 66 -187", null, bark, 8);
+      for (const [cx, cy, rx, ry] of [[-64,-184,47,24], [59,-191,51,26], [-27,-206,49,31], [22,-218,58,34], [4,-181,61,23]]) {
+        oval(cx, cy, rx, ry, foliage);
+        for (let i = 0; i < 13; i++) {
+          const angle = rnd() * Math.PI * 2;
+          const spread = .22 + rnd() * .63;
+          const size = 4 + rnd() * 8;
+          oval(cx + Math.cos(angle) * rx * spread, cy - 4 + Math.sin(angle) * ry * spread,
+            size * 1.65, size, i % 3 ? leaves : foliage);
+        }
+      }
+      if (!distant) {
+        path("M-64 -181Q-70 -149 -59 -121M55 -181Q61 -152 48 -123M29 -187Q34 -157 26 -143", null, "#56886a", 2.4);
+        path("M-61 -134q-12 -6 -13 -13q12 1 13 13M51 -140q11 -4 15 -13q-12 0 -15 13", "#78a777");
+      }
+      c.restore();
+    }
+    for (let i = 0; i < 13; i++) {
+      rainforestTree(i * 99 + rnd() * 29 - 22, 307, .47 + rnd() * .39, true);
+    }
+    for (const [x, y, scale] of [[35,319,1.26],[164,308,.8],[273,300,.64],[926,302,.67],[1038,307,.9],[1173,320,1.25]]) {
+      rainforestTree(x, y, scale, false);
+    }
+    for (const [edge, direction] of [[8, 1], [1192, -1]]) {
+      for (let i = 0; i < 34; i++) {
+        const x = edge + direction * rnd() * 285;
+        const y = 292 + rnd() * 19;
+        const height = 9 + rnd() * 26;
+        const lean = (rnd() - .5) * 30;
+        path(`M${x} ${y}q${lean*.25} ${-height*.7} ${lean} ${-height}q${-lean*.42} ${height*.75} ${-lean} ${height}Z`,
+          i % 3 ? "#365d4a" : "#527653");
+      }
+    }
+    rect(0, 303, W, 177, "#557b75");
+    rect(0, 345, W, T.floor - 345, "#758f82");
+    path(`M0 348H1200M0 ${T.floor}H1200M0 348V${T.floor}M1200 348V${T.floor}`, null, "#dce7cb", 2);
+    rect(0, T.floor + 2, W, 56, "#48665d");
+    for (let i=0;i<65;i++) {
+      const x=rnd()*W, y=309+rnd()*161;
+      oval(x,y,5+rnd()*23,1+rnd(),"#b5d2c843");
+    }
+  } else if (court === "roof") {
+    const dusk = c.createLinearGradient(0, 0, 0, 330);
+    dusk.addColorStop(0, "#111931");
+    dusk.addColorStop(1, "#62466a");
+    rect(0, 0, W, H, dusk);
+    for (let i = 0; i < 40; i++) oval(rnd()*W, rnd()*170, 1.3, 1.3, "#aaaed2");
+    for (let i = 0; i < 24; i++) {
+      const x = i * 52 - 10, top = 115 + rnd() * 166;
+      rect(x, top, 46, 328-top, i%2 ? "#182743" : "#253552");
+      rect(x+6, top-8, 27, 8, "#26334e");
+      for (let y = top + 12; y < 316; y += 18)
+        for (let col = 0; col < 3; col++) if (rnd() > .42) rect(x+7+col*12, y, 5, 6, rnd()>.6 ? "#ffcb81" : "#749cab");
+    }
+    for (const x of [120, 1080]) {
+      path(`M${x-22} 118L${x+24} 118L${x+180} 392L${x-140} 392Z`, "#fff0b718");
+      rect(x-3, 110, 6, 217, "#101d32");
+      rect(x-27, 101, 54, 17, "#aab6ca");
+      for(let i=0;i<4;i++) rect(x-22+i*12,104,9,9,"#fff1c1");
+    }
+    rect(0, 302, W, 34, "#32455e");
+    for(let x=0;x<W;x+=36) rect(x, 282, 3, 31, "#8294b0");
+    rect(0, 286, W, 3, "#8294b0");
+    rect(0, 325, W, 155, "#3c5774");
+    rect(0, 350, W, T.floor - 350, "#466e82");
+    path(`M0 350H1200M0 ${T.floor}H1200M0 350V${T.floor}M1200 350V${T.floor}`, null, "#e1f4ef", 2);
+    rect(0, T.floor + 2, W, 56, "#33415c");
+    rect(0, 439, W, 9, "#33415c");
   } else if (court === "moon") {
     const dusk = c.createLinearGradient(0, 0, 0, 330);
-    dusk.addColorStop(0, "#131b38"); dusk.addColorStop(1, "#46476b");
+    dusk.addColorStop(0, "#131b38"); dusk.addColorStop(1, "#525080");
     rect(0,0,W,H,dusk);
     for (let i=0;i<175;i++) {
       const r=.45+rnd()*1.05;
@@ -180,7 +264,7 @@ export function renderer(canvas, court = "beach") {
     c.restore();
   } else {
     const sunset=c.createLinearGradient(0,0,0,315);
-    sunset.addColorStop(0,"#7688aa"); sunset.addColorStop(.65,"#e7ad9c"); sunset.addColorStop(1,"#f1cfac");
+    sunset.addColorStop(0,"#736aa4"); sunset.addColorStop(.65,"#ff9379"); sunset.addColorStop(1,"#f1cfac");
     rect(0,0,W,H,sunset); oval(275,146,35,35,"#ffe3ae");
     for(const [baseline,fill,min,max] of [[272,"#ab98a4",23,87],[306,"#807e94",31,127],[333,"#555f77",43,130]]){
       for(let x=-15;x<W;){
@@ -203,16 +287,18 @@ export function renderer(canvas, court = "beach") {
     path("M0 433L110 372H1090L1200 433Z","#678a8f");
     for(let i=0;i<370;i++)oval(rnd()*W,332+rnd()*148,1.2,.6,"#71858d");
   }
-  path("M0 433 L110 372 H1090 L1200 433Z", null, "#fff7d9", 3);
-  path("M600 373 L600 433", null, "#fff7d9", 2);
+  if (court !== "rain" && court !== "roof") {
+    path("M0 433 L110 372 H1090 L1200 433Z", null, "#fff7d9", 3);
+    path("M600 373 L600 433", null, "#fff7d9", 2);
+  }
   // Cache repeated court and player paths after the one-time scenery pass.
   paths = new Map();
   const drawNet = () => {
-    rect(594, T.netTop, 12, 138, "#907b54");
+    rect(594, T.netTop, 12, T.floor - T.netTop, "#907b54");
     for (let y = T.netTop + 4; y < 416; y += 9) {
       path("M595 " + y + "l10 7m-10 0l10 -7", null, "#e6cf9b", 1.3);
     }
-    rect(592, T.netTop - 2, 16, 6, "#fff3c9");
+    rect(594, T.netTop, 12, 5, "#fff3c9");
     rect(594, 302, 3, 119, "#695f45");
     rect(602, 296, 3, 124, "#786b49");
   };
@@ -255,6 +341,10 @@ export function renderer(canvas, court = "beach") {
         path("M-13 9h26",null,ink,1.5); break;
       case "wave":
         path("M-14 1Q-7 -8 0 -2T14 -5v7Q7 10 0 5T-14 8Z",ink); break;
+      case "comet":
+        path("M-15 13Q-1 10 11 -13Q8 7 -15 17Z",ink);
+        path("M-15 6Q-4 5 3 -5M-14 -6h3m-1.5 -1.5v3M9 10h4m-2 -2v4",null,"#ffb984",1.6);
+        break;
       case "bolt": path("M5 -20L-9 1h7l-3 12L13 -9H4l7 -11Z",ink); break;
       case "check":
         for(let row=0;row<3;row++) for(let col=0;col<6;col++)
@@ -274,7 +364,7 @@ export function renderer(canvas, court = "beach") {
       shorts = p.kit?.shorts ?? (warm ? "#894b41" : "#265f67"),
       skin = p.kit?.skin ?? (warm ? "#ce8760" : "#a86a4d"),
       hair = p.kit?.hair ?? (warm ? "#553d30" : "#3c3831"),
-      edge = "#534e3e",
+      edge = "#153847",
       d = p.dir;
     const body = (b, fn) => {
       c.save();
@@ -293,7 +383,7 @@ export function renderer(canvas, court = "beach") {
       c.lineWidth = 1.7;
       c.stroke();
     };
-    if (shadow) oval(p.torso.position.x, 424, 32, 4, "#d7ba86");
+    if (shadow) oval(p.torso.position.x, 424, 32, 4, "#19354242");
     if (showCharge && p.charge) {
       c.shadowColor = "#fff890";
       c.shadowBlur = 16;
@@ -336,179 +426,279 @@ export function renderer(canvas, court = "beach") {
       rect(-14, -9, 29, 4, shirt);
       oval(9, -1, 1.7, 2, edge);
       oval(14, 3, 3, 3, skin);
+      path(p.dive || p.charge ? "M4 -5l7 3M5 8h6" : "M4 6q3 5 8 0", null, edge, 1.5);
+      if (p.torso.velocity?.y < -5) oval(6,7,2.4,2.8,edge);
+      if (p.torso.velocity && Math.abs(p.torso.velocity.x) > 3) path("M-13 -7l-12 -2 2 4Z",shirt,edge,1);
+      if (p.dive) path("M-15 -7l-13 -6 3 6 -3 4Z", shirt, edge, 1.2);
     });
     c.shadowBlur = 0;
   }
   const badges = {
-    growth: { color: "#ec9656", label: "GROW" },
-    jump: { color: "#49aeb1", label: "2× JUMP" },
-    speed: { color: "#e69583", label: "SPEED" },
+    growth: { color: "#ffc17d" },
+    jump: { color: "#95dce7" },
+    speed: { color: "#ff9e93" },
+    power: { color: "#edc29c" },
   };
-  function badge(type, x, y, scale, label, tilt = 0) {
+  function badge(type, x, y, size, tilt = 0) {
     c.save();
     c.translate(x, y);
-    c.scale(scale, scale);
-    c.save();
+    c.scale(size, size);
     c.rotate(tilt);
     c.lineJoin = "round";
     c.lineCap = "round";
-    const ink = "#324e49", cream = "#fff4cf";
-    // A cream keyline keeps each silhouette readable against sea and sand.
-    function sticker(shape, fill) {
-      path(shape, fill, cream, 5);
-      path(shape, null, ink, 1.6);
+    function sticker(shape) {
+      path(shape, badges[type].color, cream, 7);
+      path(shape, null, ink, 2.5);
     }
     if (type === "growth") {
-      sticker("M-18 16l2 -20h4v4h4v-4h4v-7h4v4h4v-4h4v13h3v-5h5l2 19Z", "#f2be70");
-      path("M-4 16v-6q4 -9 8 0v6Z", "#aa754b");
-      path("M1 -8v-13", null, ink, 2);
-      path("M2 -21l12 3 -12 5Z", "#e67c53", ink, 1.2);
-      path("M-14 9h4m17 -3h4", null, "#d38e51", 2);
+      sticker("M-10 -18L-23 -8L-18 3L-11 0L-12 18H12L11 0L18 3L23 -8L10 -18L5 -17Q0 -11 -5 -17Z");
+      path("M0 -10L9 0H4V11H-4V0H-9Z", cream, ink, 1.8);
+      path("M-10 14H10", null, ink, 1.4);
     } else if (type === "jump") {
-      sticker("M-21 12Q-11 11 -6 -3Q0 -19 13 -17Q19 -17 21 -10Q11 -14 9 -5Q7 5 20 8Q13 19 1 14Q-8 19 -21 12Z", "#55bbc0");
-      path("M-4 -5Q4 -20 15 -15Q18 -14 19 -12Q11 -15 7 -8Q4 -5 3 -9Q0 -10 -4 -5Z", cream);
-      path("M-12 10Q-4 8 0 0M-1 10q6 3 12 0", null, "#247f8c", 2);
+      sticker("M0 -23L15 -12V4L10 9V17L0 22L-10 17V9L-15 4V-12Z");
+      path("M-10 -10L0 -18L10 -10V-4L0 -12L-10 -4Z M-10 0L0 -8L10 0V6L0 -2L-10 6Z", cream, ink, 1.6);
+      path("M-4 12H4M-2 16H2", null, ink, 1.8);
+    } else if (type === "power") {
+      c.scale(.88, .88);
+      sticker("M-18 15Q-21 9 -18 0L-14 -12Q-11 -20 -7 -23L-1 -27Q2 -28 5 -25L10 -21Q12 -19 9 -16Q11 -15 8 -12L2 -9Q-1 -8 -6 -8Q-9 -5 -8 0L-5 7Q0 -1 8 -1Q17 -1 20 6Q24 13 17 19Q10 25 -2 25Q-16 25 -18 20Z");
+      path("M-16 17Q-13 20 -4 20Q10 20 18 13Q20 11 21 9Q22 15 17 19Q10 25 -2 25Q-16 25 -18 20Z", "#ce946e");
+      path("M-5 7Q-6 11 -9 14M1 10Q8 14 15 10M6 -22L8 -19M1 -20L4 -16Q2 -13 -2 -15M-6 -8Q-9 -9 -11 -12", null, ink, 1.7);
+      path("M3 3Q8 1 13 4", null, "#fff0d6", 2.1);
     } else {
-      c.rotate(0.68);
-      sticker("M0 -23Q14 -12 10 7Q8 18 4 21L0 18 -4 21Q-11 12 -10 -1Q-10 -14 0 -23Z", "#f19778");
-      path("M-9 -3l18 -8 1 5 -20 8Z", cream);
-      path("M-9 6l19 -9 -1 5 -16 8Z", "#509c9c");
-      path("M0 -18v6M0 12v4", null, ink, 1.4);
-    }
-    c.restore();
-    if (label) {
-      c.font = "bold 10px system-ui";
-      c.textAlign = "center";
-      const width = c.measureText(badges[type].label).width + 14;
-      c.fillStyle = ink;
-      c.beginPath();
-      c.roundRect(-width / 2, 25, width, 15, 7);
-      c.fill();
-      c.fillStyle = cream;
-      c.fillText(badges[type].label, 0, 36);
+      sticker("M5 -14Q24 -19 25 -2Q25 13 12 15H-8L-3 9H-22L-16 3H-27L-19 -4H-11L-8 -11Z");
+      path("M1 0A10 10 0 1 1 21 0A10 10 0 1 1 1 0Z", cream, ink, 1.8);
+      path("M11 -10Q7 -7 8 -2Q16 -1 19 6M8 -2Q3 0 2 4", null, ink, 1.6);
+      path("M-17 0H-4M-10 6H-1", null, ink, 2);
     }
     c.restore();
   }
-  function drawPickupBurst(g) {
-    const burst = g.pickupBurst;
-    if (!burst) return;
-    const t = (g.engine.timing.timestamp - burst.start) / 640;
-    if (t >= 1) return;
-    const spread = 1 - (1 - t) ** 2;
+  const team = ["#ff792e", "#329dff"];
+  function playerCues(p, y) {
+    const effects = [];
+    if (p.growthMs > 0) effects.push(["growth", p.growthMs]);
+    if (p.airJump) effects.push(["jump"]);
+    if (p.speedMs > 0) effects.push(["speed", p.speedMs]);
+    if (p.powerBoost) effects.push(["power"]);
+
+    const width = 35 + effects.length * 43;
+    const x = Math.max(p.i ? 610 : 8, Math.min((p.i ? 1192 : 590) - width, p.torso.position.x - width / 2));
     c.save();
-    c.translate(burst.x, burst.y);
-    c.globalAlpha = (1 - t) ** 2;
-    c.strokeStyle = "#fffae2";
-    c.lineWidth = 3 * (1 - t);
+    c.translate(x, y - 14);
     c.beginPath();
-    c.arc(0, 0, 19 + 35 * spread, 0, Math.PI * 2);
+    c.roundRect(0, 0, width, 29, 7);
+    c.fillStyle = ink;
+    c.strokeStyle = cream;
+    c.lineWidth = 2;
+    c.fill();
     c.stroke();
-    c.globalAlpha = Math.max(0, 1 - t * 2.8);
-    badge(burst.type, burst.drift * t, -8 * t, 1 + spread * 0.45, false);
-    for (let i = 0; i < 22; i++) {
-      const angle = i * 2.4;
-      const radius = 13 + spread * (19 + (i * 17) % 30);
-      const x = Math.cos(angle) * radius + burst.drift * spread;
-      const y = Math.sin(angle) * radius - 15 * spread + 31 * t * t;
-      c.globalAlpha = (1 - t) ** (0.7 + (i % 4) * 0.35);
-      const size = (2 + i % 3) * (1 - t * 0.85);
-      oval(x, y, size, size * 0.68, [badges[burst.type].color, "#fff9da", "#eabd79"][i % 3]);
+    rect(3, 6, 2, 17, team[p.i]);
+    path("M14 6l-6 9h5l-2 7 9-11h-5l3-5Z", p.cool && !p.charge ? "#a9bdc5" : "#ffdc49");
+    rect(21, 8, 8, 13, "#596c79");
+    const ready = Math.max(0, 1 - p.cool / T.cooldown);
+    rect(21, 21 - 13 * ready, 8, 13 * ready, p.charge ? "#ffdc49" : team[p.i]);
+
+    effects.forEach(([type, remaining], i) => {
+      const left = 35 + i * 43;
+      rect(left, 5, 1, 19, "#ffffff40");
+      badge(type, left + (remaining ? 20 : 14), 12, .42);
+      if (remaining) {
+        rect(left + 5, 23, 31, 3, "#596c79");
+        rect(left + 5, 23, 31 * remaining / (type === "growth" ? T.growthDurationMs : T.effectMs), 3, badges[type].color);
+      } else {
+        c.fillStyle = cream;
+        c.font = "800 13px system-ui";
+        c.textAlign = "left";
+        c.fillText("1×", left + 24, 22);
+      }
+    });
+    c.restore();
+  }
+  const isPower = hit => hit?.type === "power" || hit?.type === "perfect";
+  const limit = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+  const ink = "#102b39", cream = "#fff3d6";
+
+  function drawContact(g, now, reduced) {
+    const hit = g.hit;
+    if (g.netHit && now - g.netHit.time < 115) {
+      c.save();
+      c.translate(g.netHit.x < 600 ? 592 : 608, g.netHit.y - 13);
+      if (!reduced) c.globalAlpha = 1 - (now - g.netHit.time) / 115;
+      path("M-4 0l-8 -14 12 9ZM6 -1l7 -12 -2 16Z", cream, ink, 1.5);
+      c.restore();
+    }
+    if (!hit) return;
+
+    const age = now - hit.time;
+    const power = isPower(hit), save = hit.type === "save";
+    const color = team[hit.side];
+    const duration = reduced ? 140 : power ? 175 : save ? 180 : 115;
+    if (age >= 0 && age < duration) {
+      const spread = reduced ? 0 : age / duration;
+      c.save();
+      c.translate(hit.impactX, hit.impactY);
+      c.rotate(Math.atan2(hit.vy, hit.vx));
+      c.scale(1 + spread * .18, 1 + spread * .35);
+      c.globalAlpha = 1 - spread;
+      if (power) {
+        path("M15 -9L59 -27 29 -5ZM21 6L67 8 29 13ZM10 18L41 30 19 24Z", color, ink, 2.5);
+        path("M20 -10L50 -21 28 -8ZM26 8L53 9 30 11Z", cream);
+      } else if (save) {
+        path("M12 -9Q30 -22 49 -19Q28 -12 19 -3ZM11 13Q28 25 47 19Q30 18 19 8Z", color, ink, 1.8);
+        path("M18 -10Q31 -18 43 -18M17 12Q30 20 41 20", null, cream, 2);
+      } else {
+        path("M13 -8L41 -19 21 -3ZM18 4L44 7 22 10ZM10 14L32 23 16 18Z", cream, ink, 1.6);
+      }
+      c.restore();
+    }
+
+    if (power && !reduced && age < 155 && g.phase === "live") {
+      const ball = g.ball;
+      c.save();
+      c.translate(ball.position.x, ball.position.y);
+      c.rotate(Math.atan2(ball.velocity.y, ball.velocity.x));
+      c.globalAlpha = .85 * (1 - age / 155);
+      c.scale(1 - age / 440, 1);
+      path("M-18 -10L-79 -16 -26 -5ZM-21 4L-65 14 -19 10Z", color, ink, 2.4);
+      path("M-23 -8L-59 -13 -28 -6Z", cream);
+      c.restore();
+    }
+
+    if (save && T.floor - hit.y - g.ball.circleRadius <= 62 && age < (reduced ? 140 : 220)) {
+      drawSaveDust(hit, reduced ? 0 : age / 220);
+    }
+  }
+
+  // The lettering keeps its screen size while the court camera zooms.
+  function drawContactCallout(g, now, reduced, scale, w, h, safeTop) {
+    const hit = g.hit;
+    if (!hit || hit.type === "tap") return;
+    const power = isPower(hit);
+    const age = now - hit.time;
+    if (age < 0 || age >= (reduced ? 310 : 420)) return;
+    const matrix = c.getTransform();
+    const width = w / scale, height = h / scale;
+    const hitX = (matrix.a * hit.x + matrix.e) / scale;
+    const hitY = (matrix.d * hit.y + matrix.f) / scale;
+    const direction = Math.sign(hit.vx) || (hit.side ? -1 : 1);
+    const offset = power ? 92 : 76;
+    const behind = hitX - direction * offset;
+    const alongside = behind < 63 || behind > width - 63 ? hitX + direction * offset : behind;
+    const x = limit(alongside, 63, width - 63);
+    const y = limit(hitY - 25, safeTop / scale + 23, height - 51);
+    const entry = reduced ? 1 : Math.min(1, age / 58);
+    const fade = reduced ? 1 : Math.min(1, (420 - age) / 115);
+    const color = team[hit.side];
+
+    c.save();
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.translate(x - (power ? direction * 10 : 0) * (1 - entry), y + (power ? 0 : 8) * (1 - entry));
+    if (power) c.rotate(-direction * .11);
+    c.scale(.88 + .12 * entry, .88 + .12 * entry);
+    c.globalAlpha = fade;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    c.strokeStyle = ink;
+    if (power) {
+      path("M-55 8L54 4 35 14 -52 17 -43 14 -58 14Z", color, ink, 2.4);
+      c.font = "italic 1000 29px system-ui";
+      c.fillStyle = cream;
+      c.lineWidth = 4;
+      c.strokeText("POWER", 0, -4);
+      c.fillText("POWER", 0, -4);
+      if (hit.type === "perfect") {
+        c.font = "900 10px system-ui";
+        c.lineWidth = 2.7;
+        c.fillStyle = "#ffdc63";
+        const detail = "PERFECT";
+        c.strokeText(detail, 0, 23);
+        c.fillText(detail, 0, 23);
+      }
+    } else {
+      path("M-34 11Q-3 25 33 11Q16 23 -1 23Q-20 22 -34 11Z", color, ink, 2);
+      c.font = "1000 27px system-ui";
+      c.fillStyle = cream;
+      c.lineWidth = 4;
+      c.strokeText("SAVE", 0, -3);
+      c.fillText("SAVE", 0, -3);
     }
     c.restore();
   }
-  const trail = [];
-  const trailLifetime = 145;
-  const trailStartSpeed = 12;
-  let trackedBall;
-  function drawTrail(game) {
-    const ball = game.ball;
-    if (ball !== trackedBall || game.phase !== "live") {
-      trail.length = 0;
-      trackedBall = ball;
-      if (game.phase !== "live") return;
-    }
-    const now = performance.now();
-    while (trail.length && now - trail[0].time >= trailLifetime) trail.shift();
-    const strength = Math.min(1, Math.max(0, (ball.speed - trailStartSpeed) /
-      (T.powerSpeed - trailStartSpeed)));
-    if (strength || trail.length) {
-      trail.push({ ...ball.position, time: now, strength });
-    }
+
+  function drawSaveDust(hit, spread) {
     c.save();
-    c.lineCap = "round";
-    for (let i = 1; i < trail.length; i++) {
-      const a = trail[i - 1], b = trail[i];
-      const intensity = b.strength * (1 - (now - a.time) / trailLifetime);
-      if (intensity <= 0) continue;
-      c.beginPath();
-      c.moveTo(a.x, a.y);
-      c.lineTo(b.x, b.y);
-      c.globalAlpha = 0.72 * intensity;
-      c.strokeStyle = "#f59a4c";
-      c.lineWidth = 30 * intensity;
-      c.stroke();
-      c.strokeStyle = "#fff3ac";
-      c.lineWidth = 14 * intensity;
-      c.stroke();
+    c.translate(limit(hit.impactX, 20, W - 20), T.floor);
+    c.globalAlpha = 1 - spread;
+    c.scale(1 + spread * .38, 1);
+    if (court === "city") {
+      path("M-18 1l15 -7 9 1 13 5 -20 3Z", surface.dust, surface.ink, 1.4);
+      path("M-22 -4l7 -3m33 2l6 -3", null, surface.light, 2);
+    } else {
+      path("M-19 2Q-13 -5 -7 -3Q-3 -11 4 -6Q13 -9 20 1Q6 6 -19 2Z", surface.dust, surface.ink, 1.4);
+      for (let i = 0; i < 5; i++) {
+        oval(-15 + i * 8, -5 - (i % 3) * 3 - spread * 9, 2.5, 1.7, surface.light);
+      }
     }
     c.restore();
-    if (!trail.some(point => point.strength > 0)) trail.length = 0;
   }
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  function victory(g, w, h) {
-    const elapsed = (T.winScreenMs - g.timer) / 1000;
-    const time = reducedMotion.matches ? 0 : elapsed;
-    const enter = reducedMotion.matches ? 1 : 1 - (1 - Math.min(1, elapsed / 0.42)) ** 3;
-    const blue = g.server === 1;
-    const banner = blue ? "#236ca0" : "#ad491e";
+  const surface = {
+    beach: { dust: "#e7be80", ink: "#9c6b38", light: "#fff2ca" },
+    moon: { dust: "#bdb8dd", ink: "#625e86", light: "#eeeaff" },
+    rain: { dust: "#a5d2c6", ink: "#315855", light: "#e4fff3" },
+    roof: { dust: "#94c7dc", ink: "#344966", light: "#e1fbff" },
+    city: { dust: "#e3b8a6", ink: "#674957", light: "#fff0df" },
+  }[court];
+
+  function drawLanding(event, age, side, reduced) {
+    const duration = reduced ? 320 : 440;
+    if (age < 0 || age >= duration) return;
+    const t = reduced ? 0 : age / duration;
+    const spread = Math.sin(t * Math.PI / 2);
+
     c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalAlpha = enter;
-    rect(0, 0, w, h, banner);
-    const unit = Math.min(w / 650, h / 340);
-    c.translate(w / 2, h / 2);
-    c.scale(unit, unit);
+    c.beginPath();
+    c.rect(0, T.floor - 50, W, 65);
+    c.clip();
+    c.translate(event.x, event.y);
+    c.globalAlpha = 1 - t;
+    c.scale(1 + spread * .38, 1);
+    const scuff = "M-37 2Q-24 -3 -17 -3L-12 -11 -5 -6 1 -17 8 -6 17 -12 23 -4Q29 -3 37 1Q19 6 1 5T-37 2Z";
+    path(scuff, surface.dust, surface.ink, 2);
+    path("M-15 1Q-3 4 16 0", null, team[side], 3);
+    path("M-30 3Q-12 12 19 7M-27 -3Q-21 -7 -16 -7M22 -6L32 -5", null, surface.light, 2.5);
+    c.restore();
+
+    if (reduced) return;
     c.save();
-    c.translate(-156, 0);
-    c.rotate(time * 0.05);
-    const reach = Math.hypot(w, h) / unit;
-    for (let i = 0; i < 18; i++) {
-      c.rotate(Math.PI / 9);
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(reach, 0);
-      c.lineTo(reach, reach * 0.13);
-      c.fillStyle = blue ? "#347ba8" : "#bc5629";
-      c.fill();
+    c.beginPath();
+    c.rect(0, T.floor - 50, W, 65);
+    c.clip();
+    c.translate(event.x, event.y);
+    c.globalAlpha = 1 - t;
+    for (const direction of [-1, 1]) {
+      c.save();
+      c.scale(direction, 1);
+      c.translate(24 + spread * 45, 0);
+      path("M0 5Q24 2 36 -2M8 8Q18 8 25 5", null, surface.ink, 2);
+      for (let i = 0; i < 6; i++) {
+        const x = i * 5 + spread * i * 3;
+        const y = -4 - (i * 7 % 17) * Math.sin(.5 + t * Math.PI * .85);
+        if (court === "city") {
+          c.save();
+          c.translate(x,y);
+          path("M-3 2L3 -2 7 -1 2 2Z", i % 2 ? surface.light : surface.ink);
+          c.restore();
+        } else {
+          oval(x, y, 2 + i % 3, 1 + i % 2, i % 2 ? surface.light : surface.ink);
+        }
+      }
+      c.restore();
     }
-    c.restore();
-    c.save();
-    c.translate(-156 - 65 * (1 - enter), 3 + 2 * Math.sin(time * 4));
-    oval(0, 0, 104, 104, "#ffdf91");
-    c.scale(1.83, 1.83);
-    const pose = (x, y, angle) => ({position: {x, y}, angle});
-    const wave = 0.09 * Math.sin(time * 7);
-    person({i: g.server, kit: g.players[g.server].kit, dir: 1, size: 1, torso: pose(0, 2, -0.06),
-      limbs: [pose(0, -29, 0.08), pose(-24, -23, 2.35 + wave),
-        pose(24, -24, -2.45 - wave), pose(-11, 35, 0.19), pose(13, 35, -0.22)]}, false);
-    c.restore();
-    c.translate(40 * (1 - enter), 0);
-    c.fillStyle = "#fff4cf";
-    c.textAlign = "left";
-    c.font = "bold 22px system-ui";
-    c.fillText(g.names?.[g.server] ?? (blue ? "PLAYER 2" : "PLAYER 1"), -19, -40, 300);
-    c.font = "italic 900 79px Georgia";
-    c.fillStyle = "#303f3a";
-    c.fillText("Wins!", -16, 40);
-    c.fillStyle = "#fff4cf";
-    c.fillText("Wins!", -20, 35);
-    c.font = "bold 22px system-ui";
-    c.fillText(g.score[0] + "  –  " + g.score[1], -16, 80);
     c.restore();
   }
   function drawLesson(g, lesson) {
     const { index, state, target, elapsed } = lesson;
-    const t = reducedMotion.matches ? 0 : g.engine.timing.timestamp / 1000;
+    const t = g.prefs.motion ? 0 : g.engine.timing.timestamp / 1000;
     const pulse = Math.sin(t * 5);
     const ok = state === "success" || state === "done";
     const powerLesson = index >= 5 && !ok;
@@ -538,7 +728,7 @@ export function renderer(canvas, court = "beach") {
       c.translate(0,-57 + 5*pulse);
       path("M-17 -7L0 6 17 -7V4L0 17 -17 4Z",color);
     }
-    if (ok) {
+    if (ok && !g.prefs.motion) {
       const progress = Math.min(1,elapsed/900);
       c.globalAlpha = 1-progress;
       for (let i=0;i<18;i++) {
@@ -548,7 +738,7 @@ export function renderer(canvas, court = "beach") {
     }
     c.restore();
   }
-  function draw(g, tutorial) {
+  function draw(g, tutorial, scoreboardReveal = 0) {
     const scale = Math.min(2, devicePixelRatio || 1),
       w = Math.round(canvas.clientWidth * scale),
       h = Math.round(canvas.clientHeight * scale);
@@ -558,43 +748,99 @@ export function renderer(canvas, court = "beach") {
       canvas.height = h;
     }
     c = canvas.getContext("2d");
-    const skyTop = Math.min(0, g.ball.position.y - 60);
-    const zoom = Math.min(w / W, h / (H - skyTop));
+    const now = g.engine.timing.timestamp;
+    const reduced = g.prefs.motion;
+    const shake = !reduced && g.prefs.shake && g.mode !== "demo" && isPower(g.hit) && now-g.hit.time < 105;
+    // Reserve the HUD in screen pixels, including at the apex of a long lob.
+    const safeTop = Math.max(78 * scale, h * .115, (69 + 111 * scoreboardReveal) * scale);
+    const zoom = Math.min(w / W, (h-safeTop) / Math.max(1,H-g.ball.position.y+28));
     const left = (w - W * zoom) / 2;
     const top = h - H * zoom;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    rect(0, 0, w, h, { beach: "#a9deda", moon: "#131b38", city: "#7688aa" }[court]);
-    c.drawImage(bg, 0, top, w, H * zoom);
+    rect(0, 0, w, h, { beach: "#75d8ec", moon: "#131b38", city: "#736aa4", roof: "#111931", rain: "#294b60" }[court]);
+    if (left > 0 && (court === "rain" || court === "roof")) {
+      for (const seam of [left, w]) {
+        c.save();
+        c.translate(seam, top);
+        c.scale(-1, 1);
+        c.drawImage(bg, 0, 0, bg.width, 600, 0, 0, left, 300 * zoom);
+        c.restore();
+      }
+      rect(0, top + 300 * zoom, w, 180 * zoom, court === "rain" ? "#557b75" : "#3c5774");
+    } else if (left > 0) c.drawImage(bg, 0, top, w, H * zoom);
     c.setTransform(zoom, 0, 0, zoom, left, top);
+    if (shake) c.translate(Math.sin(now*.1)*3, Math.cos(now*.15)*2);
     c.drawImage(bg, 0, 0, W, H);
-    if (g.mode === "training") {
-      path("M600 373H1090L1200 433H600Z", "#82cbc94a", "#fff7dc", 2);
+    if (!reduced && court === "rain") {
+      c.strokeStyle = "#d4f7ff46";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      for (let i = 0; i < 30; i++) {
+        const x = 18 + (i * 151) % 1160;
+        const y = ((now * (.36 + i % 3 * .06) + i * 71) % 420) - 25;
+        if (Math.abs(x - g.ball.position.x) < 110) continue;
+        c.moveTo(x,y);
+        c.lineTo(x-5,y+19);
+      }
+      c.stroke();
+    }
+    if (!reduced && court !== "rain") for (let i=0;i<12;i++) {
+      const t = now/800+i*4;
+      const x = 60+i*96;
+      if (court === "beach") oval(x+8*Math.sin(t),240+i%4*12,12,1,"#fff9dd99");
+      else if (court === "moon") oval(x,42+i*37%155,1+Math.sin(t),1+Math.sin(t),"#fffde5");
+      else if (court === "roof") oval(x, 244 + i % 4 * 8, 1.6, 1.6, Math.sin(t) > .4 ? "#f9c583" : "#7c81a0");
+      else rect(x,275+i%4*9,4,3,Math.sin(t)>.4 ? "#ffd289" : "#ffd28955");
+    }
+    if (g.reflective) {
+      if (court === "rain" || court === "roof") rect(600, 350, 600, T.floor - 350, "#82cbc94a");
+      else path("M600 373H1090L1200 433H600Z", "#82cbc94a", "#fff7dc", 2);
       path("M697 389h60m75 21h89m81 -24h36", null, "#ffffff86", 2);
     }
-    if (g.mode !== "demo") drawTrail(g);
+    if (g.landing) drawLanding(g.landing, now - g.landing.time, g.server, reduced);
+    if (g.mode !== "demo" && !tutorial && (g.phase === "serve" || g.phase === "live")) {
+      const height = Math.max(0, T.floor - g.ball.position.y - g.ball.circleRadius);
+      const depth = Math.min(1, height / 350);
+      c.save();
+      c.globalAlpha = .16 - depth * .095;
+      oval(g.ball.position.x, T.floor + 2, 19 - depth * 7, 3, "#102b39");
+      c.restore();
+    }
+    if (g.mode !== "demo" && !g.landing) drawContact(g, now, reduced);
     drawNet();
     const playing = g.phase === "live" || g.phase === "serve";
     if (playing && g.pickup) {
-      const sway = Math.sin(g.engine.timing.timestamp / 370);
+      const sway = reduced ? 0 : Math.sin(g.engine.timing.timestamp / 370);
       c.save();
-      c.globalAlpha = Math.min(1, g.pickup.remainingMs / T.pickupFadeMs);
-      badge(g.pickup.type, g.pickup.x, g.pickup.y + 1.8 * sway, 1, true, 0.06 * sway);
+      c.globalAlpha = Math.max(.5, Math.min(1, g.pickup.remainingMs / T.pickupFadeMs));
+      badge(g.pickup.type, g.pickup.x, g.pickup.y + 1.8 * sway, 1, 0.06 * sway);
       c.restore();
     }
-    drawPickupBurst(g);
+    c.save();
+    if (g.mode === "demo") c.globalAlpha = .26;
     g.players.forEach(p => {
+      if (g.mode === "demo" && !p.i) {
+        // Keep the small demo athlete from showing through the foreground portrait.
+        c.globalAlpha = .26 * Math.min(1, Math.abs(p.torso.position.x - 305) / 130);
+      }
       person(p, true, g.mode !== "demo");
-      if (!playing) return;
-      const effects = Object.keys(badges).filter(type =>
-        type === "growth" ? p.growthMs : type === "jump" ? p.airJump : p.speedMs);
-      effects.forEach((type, i) => badge(type,
-        p.torso.position.x + (i - (effects.length - 1) / 2) * 21,
-        p.limbs[0].position.y - 30 * p.size, 0.44, false));
+      if (g.mode === "demo") c.globalAlpha = .26;
+      if (g.phase === "live" && (!tutorial || tutorial.index >= 7) && g.mode !== "demo") {
+        const cueY = Math.min(455, H - 32 * scale / zoom);
+        playerCues(p, cueY);
+
+      }
     });
-    if (tutorial) drawLesson(g, tutorial);
-    if (!tutorial || tutorial.index >= 3)
+    c.restore();
+    if (g.mode !== "demo" && !g.landing) drawContactCallout(g, now, reduced, scale, w, h, safeTop);
+    if (tutorial && tutorial.index < 7) drawLesson(g, tutorial.opening ?? tutorial);
+    if (g.phase !== "feed" && (!tutorial || tutorial.opening || tutorial.index >= 3)) {
+      c.save();
+      if (g.mode === "demo") c.globalAlpha = .3;
       drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle);
-    if (g.phase === "won" && g.timer <= T.winScreenMs) victory(g, w, h);
+      c.restore();
+    }
+
   }
   function drawBall(x, y, angle) {
     c.save();
@@ -613,7 +859,7 @@ export function renderer(canvas, court = "beach") {
     oval(-7, -8, 3.6, 3, "#faf0cf");
     c.beginPath();
     c.arc(0, 0, 22, 0, Math.PI * 2);
-    c.strokeStyle = "#495749";
+    c.strokeStyle = "#153847";
     c.lineWidth = 2.2;
     c.stroke();
     c.restore();
@@ -639,6 +885,47 @@ export function renderer(canvas, court = "beach") {
       ]}, false);
     c.restore();
   }
+  draw.hero = (target, kit) => {
+    const previous = c;
+    c = target.getContext("2d");
+    c.save();
+    c.clearRect(0,0,940,600);
+    c.scale(2,2);
+    oval(228,276,85,10,"#18394733");
+    path("M63 192L164 137 97 185ZM81 218L166 167 143 193ZM138 248L181 207 171 230Z","#fff4d6");
+    path("M292 82L320 11 324 52 375 17 350 67 418 53 358 98 389 114 318 121Z","#ffd34e","#153847",3);
+    athlete(kit,220,154,2.4,"spike");
+
+    c.translate(338,65);
+    c.scale(1.92,1.92);
+    drawBall(0,0,.8);
+    c.restore();
+    c = previous;
+  };
+  draw.celebrate = (target, kit, trophy, side) => {
+    const previous = c;
+    c = target.getContext("2d");
+    c.save();
+    c.scale(target.height / 120, target.height / 120);
+    const margin = (120 * target.width / target.height - 120) / 2;
+    c.translate(margin, 0);
+    const light = trophy?.light ?? (side ? "#a4e1f2" : "#ffc181");
+    const shade = trophy?.shade ?? (side ? "#70c6e6" : "#f2a05d");
+    rect(-margin, 0, 120 + 2 * margin, 120, light);
+    path("M-18 21L60 70 -18 54ZM138 4L57 65 138 44ZM138 89L56 67 138 112ZM-18 113L59 70 22 120Z",shade);
+    oval(53,69,43,43,"#fff5d4");
+    path("M15 35l2 -7 3 7 7 2 -7 3 -3 7 -2 -7 -7 -3ZM100 60l2 -6 2 6 6 2 -6 2 -2 6 -2 -6 -6 -2Z","#fff5d4");
+    oval(trophy ? 42 : 60,113,28,3,"#203d3833");
+    athlete(kit,trophy ? 42 : 60,58,.98,"block");
+    if (trophy) {
+      path("M78 25H68Q69 45 83 45M106 25H116Q115 45 101 45",null,trophy.edge,4);
+      path("M76 20H108Q108 48 95 51V61H104V67H80V61H89V51Q76 48 76 20Z",trophy.fill,trophy.edge,2);
+      path("M81 24H103M83 28L85 39",null,"#fff6dd",3);
+      if (trophy.name === "Diamond") path("M92 29L99 38 92 48 85 38Z", "#eaffff", trophy.edge, 1.3);
+    }
+    c.restore();
+    c = previous;
+  };
   draw.cupPlayers = (poster, tier, kits) => {
     const previous = c;
     c = poster.getContext("2d");
@@ -659,13 +946,15 @@ export function renderer(canvas, court = "beach") {
   draw.soloPoster = (mode, kits) => {
     const poster = document.createElement("canvas");
     poster.width = 600;
-    poster.height = 680;
+    poster.height = 400;
     poster.setAttribute("aria-hidden", "true");
     const previous = c;
     c = poster.getContext("2d");
     c.scale(2, 2);
+    c.translate(0, -70);
+    c.scale(1, .85);
     const sky = c.createLinearGradient(0, 0, 0, 260);
-    sky.addColorStop(0, {classic:"#e78b63", training:"#67bbc2", tournament:"#7975a9"}[mode]);
+    sky.addColorStop(0, {classic:"#e78b63", training:"#67bbc2", endless:"#3b8196", tournament:"#7975a9"}[mode]);
     sky.addColorStop(1, "#ffe2aa");
     rect(0, 0, 300, 340, sky);
     oval(236, 129, 41, 41, "#fff1be96");
@@ -685,9 +974,16 @@ export function renderer(canvas, court = "beach") {
       athlete(kits[1],226,218,1.43,"block",-1);
       path("M132 107l-6 -15m25 12 4 -18m11 29 16 -10",null,"#fff6cf",4);
       drawBall(147,135,.88);
+    } else if (mode === "endless") {
+      oval(114,303,44,6,"#b9936366");
+      athlete(kits[0],108,201,1.6,"block");
+      path("M145 178Q193 108 252 153M165 193Q207 142 234 158",null,"#fff4d1",3);
+      rect(215,218,6,87,"#876a53");
+      rect(211,215,14,6,"#fff5cf");
+      drawBall(254,151,.85);
     } else if (mode === "training") {
       oval(132,306,57,7,"#b9936366");
-      athlete(kits[1],125,211,1.76,"hold");
+      athlete(kits[0],125,211,1.76,"hold");
       drawBall(201,184,.15);
     } else {
       for (const [i,x,y,size] of [[1,61,227,1.18],[2,237,227,1.18],[0,149,222,1.65]]) {
@@ -728,12 +1024,45 @@ export function renderer(canvas, court = "beach") {
     c.restore();
     c = previous;
   };
-  draw.portrait = (canvas, kit, hero = false, side = 0) => {
+  draw.icon = (type, className) => {
+    const target = document.createElement("canvas");
+    target.width = target.height = 64;
+    target.className = className;
+    target.setAttribute("aria-hidden", "true");
+    const previous = c;
+    c = target.getContext("2d");
+    if (Object.hasOwn(badges, type)) badge(type, 32, 32, .96);
+    else {
+      c.translate(32, 32);
+      c.lineJoin = c.lineCap = "round";
+      if (type === "magnet") {
+        path("M-19 -15H-8V1Q-8 9 0 9Q8 9 8 1V-15H19V1Q19 21 0 21Q-19 21 -19 1Z", "#f38264", ink, 3);
+        path("M-19 -15H-8V-6H-19Z M8 -15H19V-6H8Z", "#fff0cb", ink, 2.5);
+        path("M-10 -22l4 -5M10 -22l-4 -5", null, ink, 2.5);
+      } else if (type === "spring") {
+        path("M-20 6L0 -12L20 6L13 13L0 2L-13 13Z M-20 -9L0 -27L20 -9L13 -2L0 -13L-13 -2Z", "#8cd5ea", ink, 3);
+        path("M-13 21H13", null, ink, 3);
+      } else {
+        oval(0, -4, 18, 18, "#9cabc9");
+        c.strokeStyle = ink;
+        c.lineWidth = 3;
+        c.stroke();
+        path("M-16 -9Q0 -18 13 -4M4 -21Q-7 -10 -5 11M-5 5Q6 4 15 4", null, ink, 2);
+        path("M0 13v14m-7 -7 7 7 7 -7", null, ink, 3);
+      }
+    }
+    c = previous;
+    return target;
+  };
+  draw.portrait = (canvas, kit, hero = false, side = 0, headshot = false) => {
     const previous = c;
     c = canvas.getContext("2d");
     c.save();
     c.scale(canvas.width / 100, canvas.height / 100);
-    if (hero) {
+    if (headshot) {
+      c.translate(50, 87);
+      c.scale(1.8, 1.8);
+    } else if (hero) {
       c.clearRect(0, 0, 100, 100);
       c.translate(50, 48);
       c.scale(side ? -0.88 : 0.88, 0.88);

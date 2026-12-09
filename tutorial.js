@@ -2,6 +2,12 @@ import Matter from "matter-js";
 import { T } from "./physics.js";
 
 const { Body } = Matter;
+export const pickupTips = [
+  ["growth", "Growth", "Grow bigger and reach farther for 6 seconds."],
+  ["jump", "Double Jump", "Jump once more while airborne."],
+  ["speed", "Speed", "Move faster for 4 seconds."],
+  ["power", "Power Boost", "Your next power shot that connects travels 25% faster."],
+];
 export const lessons = [
   ["Footwork", "D", "Run right to the glowing marker."],
   ["Footwork", "A", "Run left to the next marker."],
@@ -10,14 +16,19 @@ export const lessons = [
   ["Dive left", "A + S", "Hold A and tap S to scoop the ball on your left."],
   ["Power shot", "Space", "The ball will pause above you. Tap Space once to smash it over the net."],
   ["Your turn", "Space", "The ball will slow down. Tap Space when the ring turns green, before the ball touches you."],
+  ["Collect Growth", "A + D", "Get under the ball and return it into the jersey sticker."],
 ];
 
 // Each exercise runs the same player controls and collision solver as a match.
 export class Tutorial {
-  constructor(game) {
+  constructor(game, openWithReturn = false) {
     this.game = game;
     this.index = 0;
-    this.prepare();
+    this.opening = openWithReturn ? new FirstReturn(game) : null;
+    this.openingHold = 0;
+    this.pickupMissed = false;
+    if (this.opening) this.state = "ready";
+    else this.prepare();
   }
   prepare() {
     const game = this.game;
@@ -27,6 +38,13 @@ export class Tutorial {
     this.feedback = "";
     this.slowTick = 0;
     this.elapsed = 0;
+    if (this.index >= 7) {
+      const x = this.pickupMissed ? 326 : 355;
+      Body.setPosition(game.ball, { x, y: 142 });
+      game.pickup = { type: "growth", x: x + 23, y: 278, remainingMs: T.pickupLifetimeMs };
+      this.state = "falling";
+      return;
+    }
     this.target = [452, 305, 305, 456, 154, 305, 305][this.index];
     const ball = game.ball;
     Body.setPosition(ball, {x: this.target, y: 76});
@@ -45,10 +63,37 @@ export class Tutorial {
     return this.state === "prompt" ||
       (this.index === 6 && this.state === "falling" && this.game.ball.position.y >= 215);
   }
+  stepPickup(input) {
+    const g = this.game;
+    if (this.state === "retry") {
+      if (this.elapsed >= 650) this.prepare();
+      return;
+    }
+    g.step([{ ...input, move: input.move ?? 0 }]);
+    if (g.phase === "live") g.updatePickup();
+    if (g.pickupBurst) {
+      this.state = "done";
+    } else if (g.phase === "point" || !g.pickup) {
+      this.pickupMissed = true;
+      this.state = "retry";
+      this.elapsed = 0;
+    }
+  }
   step(input) {
+    if (this.opening) {
+      this.opening.step(input);
+      if (this.opening.state === "done") this.openingHold += T.dt;
+      if (this.openingHold >= 480) {
+        this.opening = null;
+        this.index = 2;
+        this.prepare();
+      }
+      return;
+    }
     if (this.state === "done") return;
     const g = this.game, ball = g.ball, player = g.players[0];
     this.elapsed += T.dt;
+    if (this.index === 7) { this.stepPickup(input); return; }
     if (this.state === "success" || this.state === "retry") {
       if (this.state === "retry" && input.power && this.feedback === "Missed the cue")
         this.feedback = "Too late";
@@ -102,7 +147,7 @@ export class Tutorial {
     g.step([control]);
     const x = player.torso.position.x;
     const passed = this.diveDirection
-      ? g.lastTouch === 0 && player.facing === this.diveDirection && player.dive > 0 && ball.velocity.y < 0
+      ? g.hit?.scoop && g.hit.facing === this.diveDirection && ball.velocity.y < 0
       : this.index >= 5 ? g.boostedThisStep : [
       x >= this.target - 12, x <= this.target + 12, player.torso.position.y < 260,
     ][this.index];
@@ -114,6 +159,39 @@ export class Tutorial {
       if (this.index >= 5) this.feedback = "Missed the cue";
       this.state = "retry";
       this.elapsed = 0;
+    }
+  }
+}
+
+// A first visit needs only one real return. The full course stays independent.
+export class FirstReturn {
+  constructor(game) {
+    this.game = game;
+    this.index = 3;
+    this.target = 402;
+    this.cue = 384;
+    this.feed();
+  }
+  feed() {
+    this.game.round();
+    this.game.phase = "live";
+    Body.setPosition(this.game.ball, { x: this.target, y: 110 });
+    Body.setStatic(this.game.ball, true);
+    this.elapsed = 0;
+    this.state = "ready";
+  }
+  step(input) {
+    if (this.state === "done") return;
+    this.elapsed += T.dt;
+    if (this.state === "ready" && this.elapsed > 260) {
+      Body.setStatic(this.game.ball, false);
+      this.state = "falling";
+    }
+    this.game.step([{ move: input.move }]);
+    if (this.game.hit) this.state = "done";
+    else if (this.game.phase === "point") {
+      this.missed = true;
+      this.feed();
     }
   }
 }

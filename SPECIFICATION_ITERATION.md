@@ -6,6 +6,17 @@ Research snapshot — 6 December 2026 · Companion to [the current game specific
 
 The checkboxes below describe future work. P0 covers submission preparation and verification. P1 contains recommended product improvements, not platform requirements. P2 depends on launch results. GitHub hosts the source. Publication requires a separate Developer Portal submission and review.
 
+## Phase 1 implementation update · 7 December 2026
+
+- [x] Illustrated Home, first return, Quick Match, player setup, court selection, kit browsing and skippable versus.
+- [x] Pause on loss of focus, settings, contextual HUD and contact feedback, including timed power and crowd reactions from the fourth return.
+- [x] Persistent casual results, rematch choices, revised cup bracket and versioned continuation between rounds.
+- [x] Relative builds and nested-path smoke test. See the [Phase 1 report](PHASE_1_REPORT.md) for browser scope and measurements.
+- [ ] Run the first-session human playtest, cross-browser and hardware checks, and portal verification.
+- [ ] Evaluate post-point replay pacing. A bounded pose buffer was explored locally. The release build has no replay UI.
+
+The original roadmap remains below for context. Current behavior and save keys are in the [game specification](SPECIFICATION.md).
+
 ## 1. What the catalog suggests
 
 I inspected the [New Games grid](https://www.crazygames.com/new) and the linked game descriptions and controls. The first three titles below appeared on page one. The last two are established comparisons. These are listing observations, not hands-on playtests or evidence of retention. The grid changes over time.
@@ -44,7 +55,7 @@ grep 'assets/' dist/index.html
 ### 2.2 Verify browser behavior and content
 
 - [ ] Follow the [Basic requirements](https://docs.crazygames.com/requirements/intro/) and [gameplay checks](https://docs.crazygames.com/requirements/gameplay/). Keep English UI, original assets, PEGI 12 suitability, no outside ads, no external login and no cross-promotion. Review the existing six-piece defeat animation at normal speed. Use a floppy tumble if it reads as injury. Let CrazyGames provide fullscreen.
-- [ ] In [main.js](main.js), separate leaving fullscreen from leaving a match. Escape currently exits play and can conflict with the browser. Keep a visible menu control and offer P to pause. Verify Space and arrows do not scroll the host page while playing. Permit normal text editing in both name fields and keyboard navigation in dialogs.
+- [ ] In [main.js](main.js), separate leaving fullscreen from leaving a match. Phase 1 separates fullscreen exit from match navigation. Keep a visible menu control and offer P to pause. Verify Space and arrows do not scroll the host page while playing. Permit normal text editing in both name fields and keyboard navigation in dialogs.
 - [ ] Inspect [style.css](style.css) and [art.js](art.js) at DPR 1 in embedded 821×462, 907×510, 1077×606 and 1216×684 frames, then fullscreen at 1280×720, 1366×768, 1536×864 and 1920×1080. Check the ball at maximum camera zoom, ring cues, score, long names, all 18 shop cards, both player selectors, cup route and results. Every action must remain reachable without host-page scrolling.
 - [ ] Test Chrome and Edge, then Safari and a 4 GB Chromebook for coverage. Compare identical input sequences at 60, 120, 144 and 165 Hz. Preserve the fixed 120 Hz simulation. Verify matching score, contact order and effect durations. Profile a long rally and repeated menu changes before adding more caching. Check that memory settles after warming all courts.
 - [ ] Run a fresh visit, skip, replay and complete the tutorial. Deliberately dive the wrong way, retry left, then repeat both power lessons. Test two simultaneous players, each pickup, training returns, both winners, cup loss and championship, reload with saved kits, unavailable storage, focus loss and fullscreen exit. A stuck cue, unreachable control, duplicated point or lost input blocks release.
@@ -81,29 +92,29 @@ The following items are proposed designs and internal quality targets. CrazyGame
 | Home | Put Quick Match first, followed by 2 Player and the solo modes. Show the selected athlete beside the logo. Keep Kit Shop, Tutorial and Settings one action away. Dim the demo and reduce movement behind text. | The main action is visible at 821×462. Keyboard focus follows visual order. No intro blocks play. |
 | Setup and court selection | Show both players’ outfits, names and controls. Use one preview per court, a clear selected state and a persistent Start button. Remember the last difficulty and court. | A player can change a kit, go back and return without losing edits. Long names fit and identical shirts still have distinct side markers. |
 | Match intro | Show the two athletes, court and control hints. Make the existing versus animation skippable. Bypass it for Quick Match and rematches. | Skipping starts one serve. The skip key cannot trigger a jump or shot. |
-| Scoreboard | Keep large scores central. Add compact names, jersey swatches, a serve marker and a first-to target. Collapse names first if space runs out. | A high lob stays visible. Side identity survives grayscale, identical kits and maximum zoom. |
+| Scoreboard | Keep bold scores central on a cream, orange and blue venue board. Reveal both names when the same display expands after a point. | A high lob stays visible. Side identity survives grayscale, identical kits and maximum zoom. |
 | Pause and settings | Add Resume, Restart, Controls, Sound and Home. Provide mute, volume, reduced motion and a way to disable screen shake. Restore focus on close. | Keyboard-only users can reach and leave every control. Resuming never advances a frozen rally. |
 | Tournament | Highlight the next opponent, completed rounds and current kit. Animate advancement once. Offer Continue Cup, then a trophy presentation or a clear retry after defeat. | Reloading cannot duplicate a win, reward or celebration. The entire route remains readable at the smallest frame. |
 | Results | Show the winning athlete, score, longest rally and best save. Make Rematch the primary action for casual games and Next Round the primary action for a surviving cup player. | The result remains until a choice is made. One action starts the next match with the correct rules. |
 
 **Gameplay feedback** — implement in [physics.js](physics.js), [art.js](art.js) and [audio.js](audio.js). Derive feedback from resolved gameplay events so sound, visuals and statistics agree.
 
-- [ ] Give regular contact, a diving save and a powered spike distinct sounds and silhouettes. Use short sand bursts, a small impact flash and a brief trail. Keep effects behind the ball and cap simultaneous particles.
-- [ ] Show power readiness with a filling arc and an icon. Award a perfect-hit flourish for a successful power contact within 80 ms of pressing power. Tune this proposed window in playtests. Keep existing shot strength and the wider power window intact.
-- [ ] Count a rally when a return crosses the net after a new contact. Ignore repeated limb collisions, net rebounds without a new touch and serves. Show the live counter from three returns and celebrate milestones at five and ten. Reset on the next serve.
+- [x] Give regular contact, a diving save and a powered spike distinct sounds and silhouettes. Use short sand bursts, a small impact flash and a brief trail. Keep effects behind the ball and cap simultaneous particles.
+- [x] Show power readiness with a filling arc and an icon. Award a perfect-hit flourish for a successful power contact within 80 ms of pressing power. Tune this proposed window in playtests. Keep existing shot strength and the wider power window intact.
+- [x] Count a rally when a return crosses the net after a new contact. Ignore repeated limb collisions, net rebounds without a new touch and serves. Build a crowd reaction starting on return four. Reset on the next serve.
 - [ ] Prototype a slow-motion highlight for a diving scoop within one ball diameter of the floor. Prefer a short post-point replay using buffered poses, with a Skip action. Never change live timing, replay input or count a second point. Disable it with reduced motion.
-- [ ] Add recovery poses, a team-color point burst, a match-winning celebration and a stronger cup finale. Avoid repeated flashing. Keep the next serve and score readable throughout.
+- [x] Add recovery poses, a team-color point burst, a match-winning celebration and a stronger cup finale. Avoid repeated flashing. Keep the next serve and score readable throughout.
 - [ ] Tune Easy bots to give beginners returnable balls, with visible movement before a shot. Keep higher difficulties challenging under the same movement and cooldown rules. Test corner serves, net stalls and long exchanges on every court.
 
 **Exit check.** Record a clean sequence of a low save, set, spike and celebration at the smallest desktop frame. A new viewer should be able to identify the ball, winner and reason for the point without sound. Repeat with reduced motion and both players in matching kits.
 
 ### Phase 2 — Make a second match worth starting
 
-- [ ] **Quick Match.** First to five, Easy bot, Beach, saved outfit and immediate control. Let both sides use the same rules. Preserve first to ten in Classic, local play and existing cups. Move the score target into match configuration. Test 4–4, 9–9, rematch and switching modes.
+- [x] **Quick Match.** First to five, Easy bot, Beach, saved outfit and immediate control. Let both sides use the same rules. Preserve first to ten in Classic, local play and existing cups. Move the score target into match configuration. Test 4–4, 9–9, rematch and switching modes.
 - [ ] **Career statistics.** Save wins, losses, best rally, successful dives, powered winners and cups by difficulty. Separate solo and shared-keyboard records. Exclude the demo, tutorial, training and abandoned games from competitive totals.
 - [ ] **Achievements.** Start with First Save, Ten Returns and Cup Champion. Show the exact goal, current progress and one-time award. Queue notices until a point ends. Replay and reload must never award twice.
 - [ ] **Daily challenges.** Rotate optional goals such as five successful dives or one completed Quick Match. Use a date-based challenge ID and show the reset time. Count progress across eligible matches. Missing a day costs nothing. Test midnight during a match, offline reload and repeated claims.
-- [ ] **Coins and jerseys.** Prototype earned-only cosmetic coins after the replay loop tests well. For a first balance test, award 10 for completing a match and 5 extra for winning. Price the first new shirt at 30. Give clear receipts and previews. Common, Rare and Legendary labels indicate design complexity only. Avoid random purchases, paid currency and gameplay advantages.
+- [ ] **Coins and jerseys.** Prototype earned-only cosmetic coins after the replay loop tests well. For a first balance test, award 10 for completing a match and 5 extra for winning. Price the first new shirt at 30. Give clear receipts and previews. Common, Rare and Legendary labels indicate design complexity only. Avoid random purchases, paid currency and gameplay advantages. The [Daily Challenge and coin rewards](SPECIFICATION.md#daily-challenge-and-coin-rewards) covers existing unlocks, one-time claims and confirmation motion.
 - [ ] **Protect existing players.** Keep all 18 current kits available on existing terms. Apply prices only to future designs. Add locker filters for Owned, Available and Equipped. Preserve both selections, names, skin tones and hair. New saves should include a schema version and a unique result ID for each completed match. Save rewards and the processed ID together. Test an old profile, corrupt data, disabled storage and two rapid rematch clicks.
 
 **Exit check.** Complete the Section 3 playtest before adding an economy. A player must be able to start, finish and replay without opening the shop or claiming anything. Keep any reward system that fails duplicate-award or save-migration tests out of the candidate.

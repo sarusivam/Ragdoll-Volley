@@ -1,3 +1,4 @@
+import { chaosModifier, chaosTuning } from "./phase3.js";
 import Matter from "matter-js";
 const { Engine, Bodies, Body, Constraint, Composite, Query, Events } = Matter;
 export const T = {
@@ -15,6 +16,7 @@ export const T = {
   powerMs: 200,
   cooldown: 740,
   powerSpeed: 17,
+  powerBoost: 1.25,
   speedCap: 21,
   normalLift: 10.8,
   scoopLift: 12,
@@ -22,11 +24,12 @@ export const T = {
   serveDelayMs: 850,
   pointDelayMs: 1650,
   winningScore: 10,
-  winScreenMs: 6500,
+  perfectMs: 80,
   steering: 0.19,
   standHeight: 57,
   balanceStrength: 0.095,
   growthScale: 1.2,
+  growthDurationMs: 6000,
   speedMultiplier: 1.45,
   effectMs: 4000,
   pickupDelayMs: 2200,
@@ -34,6 +37,7 @@ export const T = {
   pickupFadeMs: 1200,
   pickupRadius: 22,
 };
+const pickupTypes = ["growth", "jump", "speed", "power"];
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const poses = [
   [0, -31],
@@ -85,6 +89,7 @@ function athlete(world, i) {
     parts: [torso, ...limbs],
     size: 1,
     growthMs: 0,
+    powerBoost: false,
     speedMs: 0,
     airJump: false,
     joints,
@@ -117,9 +122,15 @@ function resizeAthlete(player, size) {
   player.size = size;
 }
 export class Game {
-  constructor(onSound = () => {}, mode = "local", kits = []) {
+  constructor(onSound = () => {}, mode = "local", kits = [], chaosSeed = 0) {
     this.onSound = onSound;
     this.mode = mode;
+    this.chaosSeed = chaosSeed;
+    this.runMultipliers = [1, 1];
+    this.target = mode === "survival" ? 3 : mode === "quick" ? 5 : T.winningScore;
+    this.freePlay = mode === "training";
+    this.reflective = mode === "endless";
+    this.competitive = !this.freePlay && !this.reflective && mode !== "demo" && mode !== "tutorial";
     this.kits = kits;
     this.engine = Engine.create({
       positionIterations: 8,
@@ -146,29 +157,29 @@ export class Game {
         const other =
           bodyA === this.ball ? bodyB : bodyB === this.ball ? bodyA : null;
         if (other === this.floor && this.phase === "live") {
-          if (this.mode === "training" && this.ball.position.x > 600) {
+          if (this.reflective && this.ball.position.x > 600) {
             this.trainingReturn = true;
             Body.setVelocity(this.ball, { x: 0, y: -14 });
           } else this.point();
         }
         if (other && this.phase === "live") {
-          if (other === this.net) this.onSound("net");
-          const p = this.players.find((p) => p.parts.includes(other));
-          if (p) {
-            const now = this.engine.timing.timestamp;
-            if (now - this.lastTapAt[p.i] > 85) {
-              this.onSound("tap");
-              this.lastTapAt[p.i] = now;
-            }
-            this.touch(p, other);
+          if (other === this.net) {
+            this.netHit = { ...this.ball.position, time: this.engine.timing.timestamp };
+            this.onSound("net");
           }
+          const p = this.players.find(p => p.parts.includes(other));
+          if (p) this.touch(p, other);
         }
       }
     });
     this.reset();
   }
   reset() {
+    this.presented = false;
+    this.stats = { hits: 0, saves: 0, longest: 0, best: null };
+    this.sideStats = [{ saves: 0, powered: 0 }, { saves: 0, powered: 0 }];
     this.pickupIndex = 0;
+    this.chaosPoint = 0;
     this.score = [0, 0];
     this.server = 0;
     this.round();
@@ -182,26 +193,45 @@ export class Game {
       Composite.remove(world, obj);
     Engine.clear(this.engine);
     this.players = [athlete(world, 0)];
-    if (this.mode !== "training" && this.mode !== "tutorial") this.players.push(athlete(world, 1));
+    if (!this.freePlay && !this.reflective && this.mode !== "tutorial") this.players.push(athlete(world, 1));
     this.players.forEach(p => { p.kit = this.kits[p.i]; });
-    this.ball = Bodies.circle(this.server ? 895 : 305, 94, 22, {
-      restitution: T.ballBounce,
-      friction: 0.03,
-      frictionAir: T.ballDrag,
-      density: 0.00042,
-    });
-    Composite.add(world, this.ball);
-    this.phase = "serve";
-    this.timer = T.serveDelayMs;
+    this.feedBall(this.server ? 895 : 305);
+    this.phase = this.freePlay ? "live" : "serve";
+    this.timer = this.freePlay ? 0 : this.mode === "chaos" ? 1850 : this.reflective ? 340 : T.serveDelayMs;
+    this.modifier = this.mode === "chaos" ? chaosModifier(this.chaosSeed, this.chaosPoint++) : null;
+    this.chaosElapsed = 0;
+    this.springUsed = [false, false];
     this.trainingReturn = false;
-    this.lastTouch = null;
+    this.lastTouch = this.pending = this.hit = this.netHit = this.landing = null;
+    this.rally = 0;
+    this.rallyReturns = [0, 0];
     this.lastTapAt = [-Infinity, -Infinity];
     this.pickupBurst = null;
     this.pickup = null;
     if (this.mode !== "demo" && this.mode !== "tutorial") this.spawnPickup();
   }
+  feedBall(x) {
+    this.serveFeed = { x, y: 94 };
+    this.ball = Bodies.circle(x, this.serveFeed.y, 22, {
+      restitution: T.ballBounce,
+      friction: 0.03,
+      frictionAir: T.ballDrag,
+      density: 0.00042,
+    });
+    Composite.add(this.engine.world, this.ball);
+  }
   spawnPickup() {
     const index = this.pickupIndex++;
+    if (this.mode === "training") {
+      const x = 370 + Math.random() * 190;
+      this.pickup = {
+        remainingMs: T.pickupLifetimeMs,
+        type: pickupTypes[index % pickupTypes.length],
+        x,
+        y: 220 + Math.random() * 95,
+      };
+      return;
+    }
     const margin = T.pickupRadius + 16;
     // Nine in ten pickups float above the net. Low targets remain occasional.
     const high = Math.random() < 0.9;
@@ -214,7 +244,7 @@ export class Game {
     const offset = Math.random() * span;
     this.pickup = {
       remainingMs: T.pickupLifetimeMs,
-      type: ["growth", "jump", "speed"][index % 3],
+      type: pickupTypes[index % pickupTypes.length],
       x: margin + offset + (offset >= span / 2 ? 2 * netGap : 0),
       y,
     };
@@ -238,15 +268,16 @@ export class Game {
     const player = this.players[this.lastTouch];
     if (type === "growth") {
       if (!player.growthMs) resizeAthlete(player, T.growthScale);
-      player.growthMs = T.effectMs;
+      player.growthMs = T.growthDurationMs;
     } else if (type === "jump") {
       player.airJump = true;
+    } else if (type === "power") {
+      player.powerBoost = true;
     } else {
       player.speedMs = T.effectMs;
     }
     this.onSound("pickup");
-    this.pickupBurst = { type, x, y, start: this.engine.timing.timestamp,
-      drift: this.ball.velocity.x * 0.9 };
+    this.pickupBurst = { type, side: player.i, start: this.engine.timing.timestamp };
     this.pickup = null;
     this.pickupTimer = T.pickupDelayMs;
   }
@@ -256,38 +287,89 @@ export class Game {
       this.phase = "point";
       return;
     }
-    if (this.mode === "training" || this.mode === "demo") {
-      this.server = this.mode === "training" ? 0 : 1 - this.server;
-      this.phase = "point";
-      this.timer = 580;
+    if (this.freePlay) {
+      Composite.remove(this.engine.world, this.ball);
+      this.lastTouch = this.hit = this.netHit = null;
+      this.lastTapAt = [-Infinity, -Infinity];
+      this.phase = "feed";
+      this.timer = 360;
+      return;
+    }
+    if (this.reflective || this.mode === "demo") {
+      this.pending = null;
+      this.server = this.reflective ? 0 : 1 - this.server;
+      this.phase = this.mode === "endless" ? "won" : "point";
+      this.timer = this.reflective ? 260 : 580;
       return;
     }
     this.server = this.ball.position.x < 600 ? 1 : 0;
     this.score[this.server]++;
+    this.modifier = null;
+    if (this.hit?.side === this.server && ["power", "perfect"].includes(this.hit.type)) {
+      this.sideStats[this.server].powered++;
+    }
     this.onSound("point");
     const loser = this.players[1 - this.server];
-    Composite.remove(this.engine.world, loser.joints);
+    this.landing = { x: this.ball.position.x, y: T.floor, time: this.engine.timing.timestamp };
     loser.charge = 0;
-    // Torso, head, arms, then legs. Fan pieces out from the impact pose.
-    const burst = [[1, -5], [-2, -11], [-8, -7], [8, -8], [-5, -4], [5, -5]];
-    loser.parts.forEach((part, i) => {
-      const [x, y] = burst[i];
-      Body.setVelocity(part, { x: x * loser.dir, y });
-      Body.setAngularVelocity(part, x * loser.dir * 0.045);
-    });
-    this.phase = this.score[this.server] >= T.winningScore ? "won" : "point";
-    this.timer = T.pointDelayMs + (this.phase === "won" ? T.winScreenMs : 0);
+    // Keep the joints attached during the comic tumble.
+    for (const part of loser.parts) {
+      Body.setVelocity(part, { x: -4 * loser.dir, y: -6 });
+      Body.setAngularVelocity(part, -0.18 * loser.dir);
+    }
+    this.phase = this.score[this.server] >= this.target ? "won" : "point";
+    this.timer = T.pointDelayMs;
+  }
+  contact(p, type, outgoing = this.ball.velocity, point = this.ball.position, spike = false, powerBoosted = false) {
+    const time = this.engine.timing.timestamp;
+    if ((type === "tap" || type === "save") && time - this.lastTapAt[p.i] <= 85) return;
+    this.lastTapAt[p.i] = time;
+    const previousTouch = this.lastTouch;
+    this.lastTouch = p.i;
+    const save = type === "save" && this.competitive && previousTouch === 1 - p.i;
+    const { x, y } = this.ball.position;
+    this.hit = {
+      x, y, time, type: type === "save" && !save ? "tap" : type,
+      scoop: type === "save", spike, powerBoosted, side: p.i, facing: p.facing,
+      airborne: p.torso.position.y < T.floor - T.standHeight - 26,
+      impactX: point.x, impactY: point.y, vx: outgoing.x, vy: outgoing.y,
+    };
+    this.onSound(this.hit.type);
+    if (this.reflective) {
+      this.pending = outgoing.x > 0 ? p.i : null;
+      return;
+    }
+    if (!this.competitive) return;
+    this.pending = p.i;
+    this.stats.hits++;
+    if (this.rally >= 4) this.onSound("rally", this.rally);
+    if (save) {
+      this.stats.saves++;
+      this.sideStats[p.i].saves++;
+      const gap = Math.max(0, Math.round(T.floor - y - this.ball.circleRadius));
+      if (gap < (this.stats.best?.gap ?? Infinity)) this.stats.best = { gap, side: p.i };
+    }
+  }
+  crossing(from, to) {
+    if (this.pending === null || !(this.pending ? from >= 600 && to < 600 : from <= 600 && to > 600)) return;
+    this.rallyReturns[this.pending]++;
+    this.pending = null;
+    this.rally++;
+    this.stats.longest = Math.max(this.rally, this.stats.longest);
+    if (this.competitive && this.rally === 4) this.onSound("rally", this.rally);
   }
   touch(p, part) {
-    this.lastTouch = p.i;
     if (this.boostedThisStep) return;
     const b = this.ball,
       dx = b.position.x - part.position.x,
       dy = b.position.y - part.position.y,
       len = Math.hypot(dx, dy) || 1;
+    const point = {
+      x: b.position.x - dx / len * b.circleRadius,
+      y: b.position.y - dy / len * b.circleRadius,
+    };
     if (p.charge > 0) {
       this.boostedThisStep = true;
-      p.charge = 0;
       const spike = p.torso.position.y < T.netTop + 15 && dy > -19;
       const angle = spike
         ? clamp((dy / len) * 0.62 + p.torso.velocity.y * 0.035, -0.35, 0.55)
@@ -296,15 +378,17 @@ export class Game {
           p.dir * (0.74 + (0.26 * dx * p.dir) / len) +
           p.torso.velocity.x * 0.035,
         n = Math.hypot(vx, angle);
-      Body.setVelocity(b, {
-        x: (T.powerSpeed * vx) / n,
-        y: (T.powerSpeed * angle) / n,
-      });
+      const speed = T.powerSpeed * (p.powerBoost ? T.powerBoost : 1);
+      const outgoing = { x: (speed * vx) / n, y: (speed * angle) / n };
+      this.contact(p, T.powerMs - p.charge <= T.perfectMs ? "perfect" : "power", outgoing, point, spike, p.powerBoost);
+      p.powerBoost = false;
+      p.charge = 0;
+      Body.setVelocity(b, outgoing);
       return;
     }
     const scoop = p.dive > 0;
-    if (dy < 12 || scoop)
-      Body.setVelocity(b, {
+    if (dy < 12 || scoop) {
+      const outgoing = {
         x: clamp(
           b.velocity.x * 0.55 +
             p.dir * (scoop ? 4 : 2) +
@@ -313,16 +397,25 @@ export class Game {
           13,
         ),
         y: Math.min(b.velocity.y, -(scoop ? T.scoopLift : T.normalLift)),
-      });
+      };
+      this.contact(p, scoop ? "save" : "tap", outgoing, point);
+      Body.setVelocity(b, outgoing);
+    }
+  }
+  runSpeed(player) {
+    return T.move * this.runMultipliers[player.i] * (player.speedMs ? T.speedMultiplier : 1);
   }
   step(input) {
     if (this.phase === "finished") return;
     this.boostedThisStep = false;
+    if (this.phase === "feed" && (this.timer -= T.dt) <= 0) {
+      this.feedBall(clamp(this.players[0].torso.position.x + 25, 62, 538));
+      this.phase = "live";
+    }
     const celebrating = this.phase === "point" || this.phase === "won";
     if (celebrating) {
       if ((this.timer -= T.dt) <= 0) {
-        if (this.phase === "won" && this.mode === "tournament") this.phase = "finished";
-        else if (this.phase === "won") this.reset();
+        if (this.phase === "won") this.phase = "finished";
         else this.round();
         return;
       }
@@ -333,6 +426,7 @@ export class Game {
         b = p.torso,
         v = b.velocity;
       if (!celebrating) {
+        if ((p.speedMs && p.speedMs <= T.dt) || (p.growthMs && p.growthMs <= T.dt)) this.onSound("expire");
         p.speedMs = Math.max(0, p.speedMs - T.dt);
         p.growthMs = Math.max(0, p.growthMs - T.dt);
         if (p.size !== 1 && !p.growthMs) resizeAthlete(p, 1);
@@ -343,10 +437,16 @@ export class Game {
       const landed = p.parts.some((b) => b.bounds.max.y >= T.floor - 2);
       p.ground = landed ? T.groundGraceMs : Math.max(0, p.ground - T.dt);
       if (a.jump && (p.ground > 0 || p.airJump)) {
-        if (!p.ground) p.airJump = false;
+        if (!p.ground) {
+          p.airJump = false;
+          p.usedJump = this.engine.timing.timestamp;
+          this.onSound("expire");
+        }
         p.dive = p.ground = 0;
+        const spring = this.phase === "live" && this.modifier === 1 && !this.springUsed[i];
+        if (spring) this.springUsed[i] = true;
         for (const part of p.parts)
-          Body.setVelocity(part, { x: part.velocity.x, y: -T.jump });
+          Body.setVelocity(part, { x: part.velocity.x, y: -T.jump * (spring ? chaosTuning.spring : 1) });
       }
       if (a.dive && !p.dive) {
         p.dive = T.diveMs;
@@ -364,7 +464,7 @@ export class Game {
       );
       const target = p.dive
         ? p.facing * T.dive * (0.35 + (0.65 * p.dive) / T.diveMs)
-        : a.move * T.move * (p.speedMs ? T.speedMultiplier : 1);
+        : a.move * this.runSpeed(p);
       Body.setVelocity(b, {
         x: v.x + (target - v.x) * T.steering,
         y: b.velocity.y,
@@ -409,15 +509,22 @@ export class Game {
       }
     });
     if (this.phase === "serve") {
-      if ((this.timer -= T.dt) <= 0) this.phase = "live";
-      else {
-        Body.setPosition(this.ball, { x: this.server ? 895 : 305, y: 94 });
+      if ((this.timer -= T.dt) <= 0) {
+        this.phase = "live";
+      } else {
+        Body.setPosition(this.ball, this.serveFeed);
         Body.setVelocity(this.ball, { x: 0, y: 0 });
       }
     }
-    Body.applyForce(this.ball, this.ball.position, {
-      x: 0,
-      y: -this.ball.mass * T.gravity * 0.001 * (1 - T.ballGravity),
+    const activeModifier = this.phase === "live" ? this.modifier : null;
+    if (this.phase === "live" && this.mode === "chaos") this.chaosElapsed += T.dt;
+    const attraction = this.players[this.ball.position.x < 600 ? 0 : 1]?.torso.position;
+    const dx = activeModifier === 0 && this.chaosElapsed <= chaosTuning.magnetMs ? attraction.x - this.ball.position.x : 0;
+    const pull = dx && Math.abs(dx) < chaosTuning.magnetRange ? clamp(dx * .000002, -.00026, .00026) : 0;
+    const gravity = T.ballGravity * (activeModifier === 2 ? chaosTuning.gravity : 1);
+    if (this.phase !== "feed") Body.applyForce(this.ball, this.ball.position, {
+      x: this.ball.mass * pull,
+      y: -this.ball.mass * T.gravity * 0.001 * (1 - gravity),
     });
     // Continue the sidelines above the finite court walls.
     if (this.ball.position.y < -60) {
@@ -439,7 +546,13 @@ export class Game {
         y: this.ball.velocity.y,
       });
     }
+    const from = this.ball.position.x;
     Engine.update(this.engine, T.dt);
+    if (this.phase === "live") {
+      this.crossing(from, this.ball.position.x);
+      // A drive sent back into our half by the net cannot earn credit on a later rebound.
+      if (this.reflective && this.ball.position.x <= 600 && this.ball.velocity.x <= 0) this.pending = null;
+    }
     if (this.phase === "live" && this.mode !== "demo" && this.mode !== "tutorial") this.updatePickup();
     for (const p of this.players) {
       for (const b of p.parts) {
@@ -455,6 +568,7 @@ export class Game {
     }
     const b = this.ball,
       s = b.speed;
-    if (s > T.speedCap) Body.setSpeed(b, T.speedCap);
+    const cap = this.hit?.powerBoosted ? Math.max(T.speedCap, T.powerSpeed * T.powerBoost) : T.speedCap;
+    if (s > cap) Body.setSpeed(b, cap);
   }
 }
