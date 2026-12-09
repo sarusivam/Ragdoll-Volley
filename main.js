@@ -67,7 +67,7 @@ const endlessGoal = "Keep returning the ball until you miss.";
 const rallyScores = openRallyScores();
 let rallyBest = rallyScores.scores[0] ?? 0;
 let rallyCountdown = 0;
-const openingCountdown = 3400;
+const openingCountdown = 3000;
 const prefs = {
   mute: read("mute") === "true",
   motion: read("motion", String(matchMedia("(prefers-reduced-motion: reduce)").matches)) === "true",
@@ -453,12 +453,11 @@ function pausePanel() {
 }
 function updateServeHUD() {
   const counter = $("#rally-countdown");
-  const seconds = rallyCountdown <= 400 ? "PLAY" : String(Math.ceil((rallyCountdown - 400) / 1000 - .000001));
+  const seconds = String(Math.ceil(rallyCountdown / 1000 - .000001));
   counter.hidden = !rallyCountdown || Boolean(intro);
   if (counter.dataset.step !== seconds) {
     counter.dataset.step = seconds;
-    const label = seconds === "PLAY" ? "Play!" : "Get ready";
-    if ($("#rally-count").textContent !== label) $("#rally-count").textContent = label;
+    $("#rally-count").textContent = seconds;
   }
   if (g.mode === "endless") {
     const streak = $("#rally-streak"), best = $("#rally-best");

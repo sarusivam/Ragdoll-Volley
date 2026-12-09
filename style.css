@@ -1476,30 +1476,28 @@ dialog[data-panel=rally-menu] { width: min(480px, 92vw); }
 #rally-countdown {
   position: fixed;
   z-index: 4;
-  top: 29%;
+  top: max(calc(var(--safe-t) + 110px), 32%);
   left: 50%;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
+  rotate: -6deg;
   display: grid;
-  justify-items: center;
-  gap: 5px;
-  min-width: clamp(108px, 18vh, 164px);
-  padding: 8px 11px 10px;
-  border: 2px solid #fff2cb;
-  border-radius: 9px;
-  background: var(--ink);
-  box-shadow: 0 4px var(--ink);
-  color: #fff2cb;
+  place-items: center;
+  width: clamp(60px, 17dvh, 118px);
+  aspect-ratio: 1;
+  border: 3px solid var(--ink);
+  border-radius: 43% 51% 45% 52%;
+  background: linear-gradient(164deg, #fff4c9 0 46%, #ffd26c 47% 75%, #ffab5f 76%);
+  box-shadow: 0 5px var(--ink), inset 0 0 0 3px #fff9df;
+  color: #fff8e3;
   pointer-events: none;
 }
-.serve-label { font: 800 10px/1 system-ui; letter-spacing: .18em; text-transform: uppercase; }
-#rally-count { font: italic 950 clamp(15px, 3.5vh, 26px)/1 system-ui; text-transform: uppercase; }
-.serve-lights { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; }
-.serve-lights i { height: 6px; border-radius: 3px; background: #527181; }
-#rally-countdown[data-step="3"] i:first-child,
-#rally-countdown[data-step="2"] i:nth-child(-n+2),
-#rally-countdown[data-step="1"] i { background: #ffbd79; }
-#rally-countdown[data-step="PLAY"] { color: #e7ffe2; border-color: #bcf5ae; }
-#rally-countdown[data-step="PLAY"] i { background: #bcf5ae; }
+#rally-count {
+  padding-right: .07em;
+  font: italic 1000 clamp(41px, 12dvh, 86px)/1 system-ui, sans-serif;
+  -webkit-text-stroke: .09em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 .055em var(--ink);
+}
 .match-totals { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 5px; }
 .match-totals div, .match-totals div + div {
   min-width: 0;
@@ -1956,7 +1954,6 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 .touch-device :is(#free-play-label, #practice-hud, #chaos-warning) { right: calc(10px + var(--safe-r)); }
 .touch-device .scoreboard { top: calc(8px + var(--safe-t) + 20px * var(--reveal)); }
 .touch-device #free-play-label { right: auto; left: 50%; translate: -50% 0; }
-.touch-match #rally-countdown { top: calc(var(--safe-t) + 71px); transform: translateX(-50%); }
 .touch-match .lesson-card {
   top: calc(8px + var(--safe-t));
   right: calc(12px + var(--safe-r));
