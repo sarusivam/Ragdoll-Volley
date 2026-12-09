@@ -21,16 +21,15 @@ import { loadLocker, roster, duo, appearance, playerName, shopPanel, showVersus 
 const versus = document.querySelector("#versus");
 const $ = selector => document.querySelector(selector);
 const clock = new Clock();
-const touchDevice = matchMedia("(any-pointer: coarse)");
-const supportsTouch = () => touchDevice.matches || navigator.maxTouchPoints > 0;
+const touchDevice = matchMedia("(pointer: coarse)");
+const supportsTouch = () => touchDevice.matches;
 function needsLandscape() {
   if (!supportsTouch()) return false;
   const width = window.visualViewport?.width ?? innerWidth;
   const height = window.visualViewport?.height ?? innerHeight;
   return width <= height || width < 500 || height < 300;
 }
-const touch = createTouchControls($("#touch-controls"), $("#court"), clearInputs, enablePointerControls);
-let mouseOverlay = false;
+const touch = createTouchControls($("#touch-controls"), $("#court"), clearInputs);
 function clearInputs() {
   clock.held.clear();
   clock.pressed.clear();
@@ -341,7 +340,6 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   intro = versusIntro ? mode === "local" || mode === "tournament" ? 2700 : 2100 : 0;
   versus.hidden = true;
   const demo = mode === "demo", first = mode === "first";
-  mouseOverlay = false;
   draw = courtRenderer(court);
   const kits = replay?.kits ?? (mode === "tournament" ? [appearance(duo[0]), cup.opponents[cup.wins]] :
     mode === "survival" ? [appearance(duo[0]), survivalOpponents[survival.beaten].kit] :
@@ -1438,20 +1436,15 @@ skip.onclick = leaveTutorial;
 function canShowPointerControls() {
   return home.hidden && g.phase !== "finished" && !intro && !clock.paused && !needsLandscape();
 }
-function enablePointerControls(event) {
-  if (event.pointerType !== "mouse" || !canShowPointerControls() || rallyCountdown || dialog.open) return;
-  mouseOverlay = true;
-  syncTouchSurface();
-}
 function syncTouchSurface() {
   const touchDevicePresent = supportsTouch();
-  const visible = (touchDevicePresent || mouseOverlay) && canShowPointerControls();
+  const visible = touchDevicePresent && canShowPointerControls();
   document.body.classList.toggle("touch-match", touchDevicePresent && home.hidden && !needsLandscape());
   document.body.classList.toggle("touch-device", touchDevicePresent);
   touch.show(visible, visible && !rallyCountdown);
 }
 function resizeTouchSurface() {
-  if (!mouseOverlay && !supportsTouch() && !document.body.classList.contains("touch-device")) return;
+  if (!supportsTouch() && !document.body.classList.contains("touch-device")) return;
   clearInputs();
   syncTouchSurface();
   if (!home.hidden || g.phase === "finished") return;

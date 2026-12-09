@@ -66,7 +66,7 @@ Input uses physical `KeyboardEvent.code`. Movement uses held keys. Jump, dive an
 | Release after moving sideways | Dive in the last sideways direction. A centered tap and an upward-only gesture leave the dive unused |
 | Tap Power | Arm the existing brief power-shot window. A powered shot needs valid ball contact |
 
-In solo and Tutorial, press anywhere on the court to bring up the joystick. In 2 Player, the left half belongs to P1 and the right half to P2. A joystick stays inside its assigned half and disappears when released. Each finger keeps its original control even when it crosses the center. The Power buttons stay in the lower corners, one per player. Solo and Tutorial share the saved Power corner. A primary mouse press also opens the joystick during play. Pausing, rotating, switching modes, losing visibility, or cancelling a gameplay touch clears held and queued inputs. A fresh touch starts the next gesture. The touch Tutorial uses a high jump feed, both directional saves, and timed Power feeds before opening the Power-ups guide.
+In solo and Tutorial, press anywhere on the court to bring up the joystick. In 2 Player, the left half belongs to P1 and the right half to P2. A joystick stays inside its assigned half and disappears when released. Each finger keeps its original control even when it crosses the center. The Power buttons stay in the lower corners, one per player. Solo and Tutorial share the saved Power corner. Pausing, rotating, switching modes, losing visibility, or cancelling a gameplay touch clears held and queued inputs. A fresh touch starts the next gesture. The touch Tutorial uses a high jump feed, both directional saves, and timed Power feeds before opening the Power-ups guide.
 
 Home and menus support portrait and landscape, with scrollable content where needed. Touch gameplay uses landscape with at least a 500 × 300 CSS-pixel visible frame. When space runs out, Rotate to play pauses the match or intro. Resume becomes available once the frame fits. The translucent controls overlay the full-height court. The camera reserves space above the ball for the HUD. Safe-area insets protect controls from cutouts and the home indicator. All inputs still feed the same 120 Hz simulation.
 
@@ -81,7 +81,7 @@ Chrome 153.0.8010.36 was tested with emulated touch and a desktop keyboard. Phys
 | 667 × 375 landscape | Pause, rotation, focus loss, cancellation, return Home, a high lob, and two jumps using a seeded Double Jump pickup |
 | 360 × 780 and 390 × 844 portrait | Menu navigation, shop, settings, progression, results and standings. Rotate to play keeps the court paused |
 | 800 × 450 embedded | Touch gameplay fits inside the frame. Resizing the frame to portrait prompts rotation |
-| 1200 × 720 desktop | Mouse joystick, keyboard movement, dive, Pause and keyboard help |
+| 1200 × 720 desktop | Keyboard movement, dive, Pause and keyboard help |
 
 The Node suite and relative-base build passed. The production bundle opened the touch Tutorial under a nested URL.
 

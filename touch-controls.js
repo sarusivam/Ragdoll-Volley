@@ -17,7 +17,7 @@ export function touchLayoutPreview(side) {
   return preview;
 }
 
-export function createTouchControls(root, surface, interrupt, enablePointerControls) {
+export function createTouchControls(root, surface, interrupt) {
   const players = [0, 1].map(side => {
     const group = document.createElement("div");
     group.className = "touch-player";
@@ -93,7 +93,7 @@ export function createTouchControls(root, surface, interrupt, enablePointerContr
     });
 
     power.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || powerFinger !== undefined) return;
+      if (event.pointerType === "mouse" || event.button !== 0 || powerFinger !== undefined) return;
       event.preventDefault();
       powerFinger = event.pointerId;
       power.setPointerCapture(powerFinger);
@@ -112,9 +112,7 @@ export function createTouchControls(root, surface, interrupt, enablePointerContr
     return player;
   });
   surface.addEventListener("pointerdown", event => {
-    if (event.button !== 0) return;
-    if (root.hidden) enablePointerControls(event);
-    if (root.hidden || root.inert) return;
+    if (event.pointerType === "mouse" || event.button !== 0 || root.hidden || root.inert) return;
     const bounds = surface.getBoundingClientRect();
     const local = root.dataset.local === "true";
     const side = Number(local && event.clientX >= bounds.left + bounds.width / 2);
