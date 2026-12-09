@@ -294,12 +294,13 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
 }
 export function showVersus(root, draw, game, info, skip, touch = false) {
   root.replaceChildren();
-  const illustratedMatchup = ["local", "tournament", "survival", "season"].includes(game.mode);
+  const illustratedMatchup = ["bot", "local", "tournament", "survival", "season"].includes(game.mode);
   root.classList.toggle("local-versus", illustratedMatchup);
   root.classList.toggle("survival-versus", game.mode === "survival");
   root.style.setProperty("--pressure", game.survivalRound ?? 0);
   if (illustratedMatchup) {
-    matchup(root, draw, game, info, skip, touch);
+    const title = game.mode === "bot" ? info + " · " + game.difficulty : info;
+    matchup(root, draw, game, title, skip, touch);
     return;
   }
   game.players.forEach((player, i) => {
