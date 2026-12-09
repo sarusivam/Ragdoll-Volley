@@ -454,7 +454,10 @@ function pausePanel() {
 function updateServeHUD() {
   const counter = $("#rally-countdown");
   const seconds = String(Math.ceil(rallyCountdown / 1000 - .000001));
+  const cueChanged = counter.hidden || counter.dataset.step !== seconds;
   counter.hidden = !rallyCountdown || Boolean(intro);
+  if (!counter.hidden && cueChanged && !clock.paused && !document.hidden)
+    sound.play("countdown", Number(seconds));
   if (counter.dataset.step !== seconds) {
     counter.dataset.step = seconds;
     $("#rally-count").textContent = seconds;
@@ -1548,7 +1551,7 @@ function simulate() {
       return;
     }
   } else g.step(input);
-  if (g.competitive && before !== "serve" && g.phase === "serve") sound.play("serve");
+  if ((g.competitive || g.mode === "endless") && before === "serve" && g.phase === "live") sound.play("serve");
   if (wasLive && ["point", "won"].includes(g.phase)) {
     (g.quickCoach ?? g.botCoach)?.point(g.score, g.server, g.rallyReturns[0]);
   }
