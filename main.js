@@ -1467,7 +1467,13 @@ window.addEventListener("blur", pause);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) pause(); });
 window.addEventListener("pagehide", () => { pause(); mirrorCup(career.flush()); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
-window.addEventListener("pointerdown", () => { if (!clock.paused) sound.unlock(); });
+function unlockPointerAudio(event) {
+  // Mouse activation arrives on press. Touch and pen activate on release.
+  if (!clock.paused && (event.pointerType === "mouse") === (event.type === "pointerdown"))
+    sound.unlock();
+}
+window.addEventListener("pointerdown", unlockPointerAudio);
+window.addEventListener("pointerup", unlockPointerAudio);
 document.addEventListener("click", e => {
   if (e.target.closest("button")) sound.play(e.target.closest("#back") ? "back" : "select");
 });

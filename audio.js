@@ -30,7 +30,7 @@ export function courtAudio() {
       source.connect(breeze).connect(windGain).connect(output);
       source.start();
     }
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    if (ctx.state === "suspended" || ctx.state === "interrupted") ctx.resume().catch(() => {});
   }
   function wind(speed, rain = false) {
     if (ctx?.state !== "running") return;
@@ -67,6 +67,7 @@ export function courtAudio() {
   const tunes = {
     select: [400,590], back: [470,310], hover: [350], expire: [520,340],
     save: [220,440,660], power: [145,85], perfect: [145,85,880,1320],
+    serve: [330,494], point: [494,659,784], rally: [660,880],
     victory: [392,494,587,784],
     champion: [392,494,587,784,988,1175,1568],
   };
