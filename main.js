@@ -1525,6 +1525,7 @@ function simulate() {
     return {
       move: gesture.move || Number(held.has(r)) - Number(held.has(l)),
       jump: gesture.jump || pressed.has(j),
+      jumpHeld: gesture.jumpHeld,
       dive: Boolean(gesture.diveDirection) || pressed.has(d),
       diveDirection: gesture.diveDirection,
       power: gesture.power || pressed.has(p),

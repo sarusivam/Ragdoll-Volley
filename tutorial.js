@@ -110,6 +110,7 @@ export class Tutorial {
     if (this.index < 2) control.move = input.move;
     else if (this.index === 2) {
       control.jump = input.jump;
+      control.jumpHeld = input.jumpHeld;
       if (this.touch) {
         control.move = input.move;
         if (this.state === "ready" && (input.jump || this.elapsed > 1100)) {

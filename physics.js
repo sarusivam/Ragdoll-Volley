@@ -436,7 +436,8 @@ export class Game {
       p.dive = Math.max(0, p.dive - T.dt);
       const landed = p.parts.some((b) => b.bounds.max.y >= T.floor - 2);
       p.ground = landed ? T.groundGraceMs : Math.max(0, p.ground - T.dt);
-      if (a.jump && (p.ground > 0 || p.airJump)) {
+      const repeatJump = a.jumpHeld && landed && v.y >= 0;
+      if ((a.jump || repeatJump) && (p.ground > 0 || p.airJump)) {
         if (!p.ground) {
           p.airJump = false;
           p.usedJump = this.engine.timing.timestamp;

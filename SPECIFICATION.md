@@ -62,7 +62,7 @@ Input uses physical `KeyboardEvent.code`. Movement uses held keys. Jump, dive an
 | Gesture | Action |
 | --- | --- |
 | Press and drag left or right | Bring up the joystick at the press and move in that direction |
-| Push up, including diagonally | Jump once. Lower the stick before pushing up for another jump. The same gesture spends Double Jump while airborne |
+| Push up, including diagonally | Jump, or keep holding up to jump again on landing. To spend Double Jump while airborne, lower the stick and push it up again without lifting your thumb |
 | Release after moving sideways | Dive in the last sideways direction. A centered tap and an upward-only gesture leave the dive unused |
 | Tap Power | Arm the existing brief power-shot window. A powered shot needs valid ball contact |
 

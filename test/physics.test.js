@@ -324,3 +324,17 @@ test("Power Boost belongs to the last hitter and applies to exactly one connecte
   game.round();
   assert.equal(game.players[0].powerBoost, false);
 });
+
+test("holding the joystick up repeats ground jumps without spending Double Jump", () => {
+  const game = new Game(undefined, "training");
+  const player = game.players[0];
+  player.airJump = true;
+  let jumps = 0;
+  for (let step = 0; step < 700 && jumps < 3; step++) {
+    const before = player.torso.velocity.y;
+    game.step([{ move: 0, jumpHeld: true }]);
+    if (before >= 0 && player.torso.velocity.y < -9) jumps++;
+  }
+  assert.equal(jumps, 3);
+  assert.equal(player.airJump, true);
+});

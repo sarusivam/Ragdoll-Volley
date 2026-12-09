@@ -2,7 +2,7 @@ const moveThreshold = 0.24;
 const jumpThreshold = 0.58;
 const jumpReset = 0.38;
 const knobTravel = 65;
-export const touchHelp = "Press the court for the joystick. Drag sideways to move. Push up to jump. Release after moving sideways to dive. Tap Power before contact.";
+export const touchHelp = "Press the court for the joystick. Drag sideways to move. Push up to jump or hold up to jump again on landing. Release after moving sideways to dive. Tap Power before contact.";
 
 const stickArt = `<span class="stick-knob" aria-hidden="true"></span>
   <svg viewBox="0 0 80 80" aria-hidden="true"><path d="m11 40 7-5v10zM69 40l-7-5v10zM40 9l-6 8h12z"/></svg>`;
@@ -31,12 +31,13 @@ export function createTouchControls(root, surface, interrupt, enablePointerContr
     root.append(group);
     const stick = group.querySelector(".touch-stick");
     const power = group.querySelector(".touch-power");
-    const player = { group, move: 0, jump: false, diveDirection: 0, shot: false };
+    const player = { group, jumpHeld: false, move: 0, jump: false, diveDirection: 0, shot: false };
     let joystick, powerFinger;
 
     function center() {
       joystick = undefined;
       player.move = 0;
+      player.jumpHeld = false;
       stick.style.removeProperty("--stick-x");
       stick.style.removeProperty("--stick-y");
       stick.hidden = true;
@@ -78,9 +79,10 @@ export function createTouchControls(root, surface, interrupt, enablePointerContr
       const limit = Math.max(1, Math.hypot(x, y));
       player.move = Math.abs(x) >= moveThreshold ? Math.sign(x) : 0;
       if (player.move) joystick.direction = player.move;
-      if (!joystick.up && -y / limit >= jumpThreshold) {
+      if (!joystick.up && -y >= jumpThreshold) {
         player.jump = joystick.up = true;
-      } else if (-y / limit < jumpReset) joystick.up = false;
+      } else if (-y < jumpReset) joystick.up = false;
+      player.jumpHeld = joystick.up;
       stick.style.setProperty("--stick-x", knobTravel * x / limit + "%");
       stick.style.setProperty("--stick-y", knobTravel * y / limit + "%");
     });
@@ -132,7 +134,7 @@ export function createTouchControls(root, surface, interrupt, enablePointerContr
     clear() { players.forEach(player => player.clear()); },
     read(side) {
       const player = players[side];
-      const input = { move: player.move, jump: player.jump, diveDirection: player.diveDirection, power: player.shot };
+      const input = { move: player.move, jump: player.jump, jumpHeld: player.jumpHeld, diveDirection: player.diveDirection, power: player.shot };
       player.jump = player.shot = false;
       player.diveDirection = 0;
       return input;
