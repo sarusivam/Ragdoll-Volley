@@ -2110,3 +2110,52 @@ dialog.solo-gallery[open] {
   }
 }
 dialog[data-panel=local-controls] { width: min(510px, 94vw); }
+
+@media (orientation: landscape) {
+  .touch-device #home {
+    overflow: hidden;
+    padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px)
+      calc(var(--safe-b) + 10px) calc(var(--safe-l) + 12px);
+    place-items: center;
+  }
+  .touch-device .home-content {
+    width: min(100%, 1000px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-areas: "brand utility" "brand modes";
+    gap: clamp(6px, 2dvh, 13px) clamp(12px, 3vw, 30px);
+  }
+  .touch-device .home-content .brand {
+    grid-area: brand;
+    height: auto;
+    gap: 5px;
+    min-width: 0;
+  }
+  .touch-device .brand h1 {
+    position: relative;
+    font-size: min(9.4cqw, 14dvh, 95px);
+  }
+  .touch-device .brand #hero {
+    position: static;
+    width: min(86%, 53dvh, 370px);
+  }
+  .touch-device #home aside {
+    grid-area: utility;
+    position: static;
+    justify-content: end;
+    gap: 8px;
+  }
+  .touch-device #home nav {
+    grid-area: modes;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(6px, 2dvh, 13px) 8px;
+  }
+  .touch-device #home nav button {
+    min-width: 0;
+    padding: 4px 5px;
+    font-size: clamp(13px, 2.15cqw, 22px);
+  }
+  .touch-device #home nav :is([data-mode=local], #solo, #continue-cup) { grid-column: auto; }
+  .touch-device #home nav #quick { font-size: clamp(16px, 2.8cqw, 26px); }
+  .touch-device #home nav #records { grid-column: 1 / -1; }
+  .touch-device #home nav:has(#continue-cup:not([hidden])) #quick { grid-column: auto; }
+}
