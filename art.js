@@ -4,6 +4,7 @@ const W = 1200,
 const sideMargin = 720;
 const sceneryWidth = W + 2 * sideMargin;
 const sceneryScale = 1.5;
+const courtOutline = "M0 433L110 372H1090L1200 433Z";
 export function renderer(canvas, court = "beach") {
   const bg = document.createElement("canvas");
   bg.width = sceneryWidth * sceneryScale;
@@ -214,9 +215,8 @@ export function renderer(canvas, court = "beach") {
       }
     }
     horizonBand(303, 177, "#557b75");
-    horizonBand(345, T.floor - 345, "#758f82");
-    path(`M0 348H1200M0 ${T.floor}H1200M0 348V${T.floor}M1200 348V${T.floor}`, null, "#dce7cb", 2);
-    horizonBand(T.floor + 2, 56, "#48665d");
+    horizonBand(439, H - 439, "#48665d");
+    path(courtOutline, "#758f82");
     for (let i=0;i<65;i++) {
       const x=rnd()*W, y=309+rnd()*161;
       oval(x,y,5+rnd()*23,1+rnd(),"#b5d2c843");
@@ -245,10 +245,8 @@ export function renderer(canvas, court = "beach") {
     for(let x=-sideMargin;x<W+sideMargin;x+=36) rect(x, 282, 3, 31, "#8294b0");
     horizonBand(286, 3, "#8294b0");
     horizonBand(325, 155, "#3c5774");
-    horizonBand(350, T.floor - 350, "#466e82");
-    path(`M0 350H1200M0 ${T.floor}H1200M0 350V${T.floor}M1200 350V${T.floor}`, null, "#e1f4ef", 2);
-    horizonBand(T.floor + 2, 56, "#33415c");
-    horizonBand(439, 9, "#33415c");
+    horizonBand(439, H - 439, "#33415c");
+    path(courtOutline, "#466e82");
   } else if (court === "moon") {
     const dusk = c.createLinearGradient(0, 0, 0, 330);
     dusk.addColorStop(0, "#131b38"); dusk.addColorStop(1, "#525080");
@@ -320,13 +318,11 @@ export function renderer(canvas, court = "beach") {
       path(`M${x} 279l41 39m-41 0l41 -39`,null,"#65738180",.9);
     }
     horizonBand(277, 3, "#586779");horizonBand(317, 6, "#b0aba7");
-    path("M0 433L110 372H1090L1200 433Z","#678a8f");
+    path(courtOutline, "#678a8f");
     for(let i=0;i<370;i++)oval(rnd()*W,332+rnd()*148,1.2,.6,"#71858d");
   }
-  if (court !== "rain" && court !== "roof") {
-    path("M0 433 L110 372 H1090 L1200 433Z", null, "#fff7d9", 3);
-    path("M600 373 L600 433", null, "#fff7d9", 2);
-  }
+  path(courtOutline, null, "#fff7d9", 3);
+  path("M600 373L600 433", null, "#fff7d9", 2);
   // Cache repeated court and player paths after the one-time scenery pass.
   paths = new Map();
   const drawNet = () => {
@@ -845,8 +841,7 @@ export function renderer(canvas, court = "beach") {
       else rect(x,275+i%4*9,4,3,Math.sin(t)>.4 ? "#ffd289" : "#ffd28955");
     }
     if (g.reflective) {
-      if (court === "rain" || court === "roof") rect(600, 350, 600, T.floor - 350, "#82cbc94a");
-      else path("M600 373H1090L1200 433H600Z", "#82cbc94a", "#fff7dc", 2);
+      path("M600 373H1090L1200 433H600Z", "#82cbc94a", "#fff7dc", 2);
       path("M697 389h60m75 21h89m81 -24h36", null, "#ffffff86", 2);
     }
     if (g.landing) drawLanding(g.landing, now - g.landing.time, g.server, reduced);
