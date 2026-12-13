@@ -1,7 +1,8 @@
 import { gameStorage } from "./storage.js";
 import { homeKits } from "./tournament.js";
 import { shopKits, starterKits } from "./jerseys.js";
-import { buyJersey } from "./progression.js";
+import { buyJersey, selectBall } from "./progression.js";
+import { ballSkins, equippedBall, paintBall } from "./ball-skins.js";
 import { coinAmount, walletCounter } from "./rewards-ui.js";
 
 function read(key, fallback) {
@@ -107,6 +108,56 @@ function picture(draw, kit, side = 0) {
   draw.portrait(canvas, kit, true, side);
   return canvas;
 }
+function ballShelf(wallet, onChange) {
+  const root = document.createElement("section");
+  root.className = "ball-shelf";
+  root.setAttribute("aria-label", "Ball Shop");
+  const grid = document.createElement("div");
+  grid.className = "ball-grid";
+  const receipt = document.createElement("p");
+  receipt.setAttribute("role", "status");
+  const cards = ballSkins.map(ball => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "shop-card ball-card";
+    const preview = document.createElement("canvas");
+    preview.width = preview.height = 120;
+    preview.setAttribute("aria-hidden", "true");
+    paintBall(preview.getContext("2d"), 60, 58, 43, -.2, ball);
+    const title = document.createElement("strong");
+    title.textContent = ball.name;
+    const status = document.createElement("span");
+    card.append(preview, title, status);
+    card.onclick = () => {
+      if (card.getAttribute("aria-disabled") === "true") return;
+      const result = careerStore.transact(data => selectBall(data, ball.id));
+      if (result.status === "saved") {
+        receipt.textContent = ball.name + " equipped.";
+        onChange();
+      } else {
+        receipt.textContent = result.status === "unaffordable" ? "You need more coins for this ball." : "Couldn’t save the change. Try again.";
+      }
+      refresh();
+    };
+    grid.append(card);
+    return { ball, card, status };
+  });
+  function refresh() {
+    const data = careerStore.data.wallet;
+    const equipped = equippedBall(data);
+    wallet.update();
+    for (const { ball, card, status } of cards) {
+      const owned = !ball.price || data.balls?.includes(ball.id);
+      const active = ball === equipped;
+      card.setAttribute("aria-pressed", String(active));
+      card.setAttribute("aria-disabled", String(active || (!owned && data.coins < ball.price)));
+      status.textContent = active ? "Equipped" : owned ? "Equip" : data.coins < ball.price ? "Costs " : "Buy and equip · ";
+      if (!owned) status.append(coinAmount(ball.price));
+    }
+  }
+  root.append(grid, receipt);
+  return { root, refresh };
+}
 export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
   const bar = document.createElement("div");
   bar.className = "shop-bar";
@@ -164,9 +215,10 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
   const filters = document.createElement("div");
   filters.className = "shop-filters records-tabs";
   filters.setAttribute("role", "group");
-  filters.setAttribute("aria-label", "Filter jerseys");
+  filters.setAttribute("aria-label", "Shop sections");
   let filter = "Available";
-  for (const label of ["Available", "Owned", "Appearance"]) {
+  const balls = ballShelf(wallet, updateHomeWallet);
+  for (const label of ["Available", "Owned", "Ball Shop", "Appearance"]) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
@@ -185,7 +237,7 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
   const profileEditor = document.createElement("section");
   profileEditor.className = "shop-profile-editor";
   profileEditor.setAttribute("aria-label", "Player appearance");
-  collection.append(filters, shelf, empty, profileEditor);
+  collection.append(filters, shelf, empty, profileEditor, balls.root);
 
   function editProfile() {
     const profile = duo[side];
@@ -237,10 +289,15 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
       if (short) selection.append(coinAmount(kit.price));
       if (!short) action.append(" · ", coinAmount(kit.price));
     }
-    action.hidden = filter === "Appearance";
+    const showingBalls = filter === "Ball Shop";
+    balls.root.hidden = !showingBalls;
+    model.hidden = showingBalls;
+    tabs.forEach(tab => { tab.hidden = showingBalls; });
+    count.hidden = showingBalls;
+    action.hidden = filter === "Appearance" || showingBalls;
     action.setAttribute("aria-disabled", String(wearing || short > 0));
     profileEditor.hidden = filter !== "Appearance";
-    shelf.hidden = filter === "Appearance";
+    shelf.hidden = filter === "Appearance" || showingBalls;
     tabs.forEach((tab, i) => {
       tab.setAttribute("aria-pressed", String(i === side));
       draw.uniform(tab.querySelector("canvas"), duo[i].kit);
@@ -265,7 +322,8 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
     for (const [label, { section, grid }] of Object.entries(sections)) {
       section.hidden = !grid.childElementCount || filter !== label;
     }
-    empty.hidden = filter === "Appearance" || Object.values(sections).some(({ section }) => !section.hidden);
+    empty.hidden = showingBalls || filter === "Appearance" || Object.values(sections).some(({ section }) => !section.hidden);
+    if (showingBalls) balls.refresh();
   }
   // Ignore the second click of a double-click on Buy after it becomes Equip.
   let lastBuy = -Infinity;

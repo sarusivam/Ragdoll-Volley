@@ -1,3 +1,4 @@
+import { equippedBall } from "./ball-skins.js";
 import { gameStorage, previewId } from "./storage.js";
 import { actions as controlActions, defaults as defaultBindings, isBindable, keyName, readBindings } from "./key-bindings.js";
 import { advanceSeason, advanceSurvival, assignSeasonCourt, chaosModifiers, chaosTuning, parseSeason, randomCourt, seasonOpponents, seasonStage, seasonStandings, survivalOpponents } from "./phase3.js";
@@ -347,7 +348,7 @@ function refreshHero() {
   draw.hero($("#hero"), appearance(duo[0]));
   homeWallet.update();
 }
-function start(mode, difficulty = "normal", court = selectedCourt, versusIntro = false, replay = null, quickOpening = false) {
+function start(mode, difficulty = "normal", court = selectedCourt, versusIntro = false, replay = null) {
   sound.stop();
   if (clock.paused && mode !== "demo") sound.unlock();
   dialog.close();
@@ -373,12 +374,11 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   g.prefs = prefs;
   if (mode === "endless") rallyBest = rallyScores.scores[0] ?? 0;
   $("#chaos-warning").hidden = true;
-  $("#dive-cue").hidden = true;
+  g.ballSkin = equippedBall(career.data.wallet);
   $("#rally-board").hidden = mode !== "endless";
   $("#practice-hud").hidden = !g.reflective;
   $("#free-play-label").hidden = !g.freePlay;
-  g.shortIntro = mode === "quick" || Boolean(replay);
-  rallyCountdown = demo || g.freePlay || g.mode === "tutorial" ? 0 : g.shortIntro ? 750 : openingCountdown;
+  rallyCountdown = demo || g.freePlay || g.mode === "tutorial" ? 0 : openingCountdown;
   updateServeHUD();
   g.roundName = mode === "tournament" ? rounds[cup.wins] : mode === "survival" ? "Opponent " + (survival.beaten + 1) + " of " + survivalOpponents.length : "";
   g.survivalRound = mode === "survival" ? survival.beaten : undefined;
@@ -387,7 +387,6 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
     lastQuickCourt = court;
     save("quick-court", court);
     g.quickCoach = quickCoach(career.data.quickRating);
-    if (quickOpening) g.prepareQuickOpening();
   }
   const range = mode === "quick" ? null : botRange(mode, difficulty);
   if (range) g.botCoach = quickCoach(readBotRatings()[mode + ":" + difficulty], range, mode === "survival");
@@ -426,7 +425,7 @@ function quick() {
 }
 function beginQuickMatch() {
   const first = !hasStartedQuick;
-  start("quick", "easy", first ? "beach" : randomCourt(courtIds, lastQuickCourt), false, null, first);
+  start("quick", "easy", first ? "beach" : randomCourt(courtIds, lastQuickCourt));
 }
 function skipIntro() {
   if (!intro || clock.paused) return;
@@ -481,7 +480,7 @@ function pausePanel() {
 function updateServeHUD() {
   const counter = $("#rally-countdown");
   const seconds = Math.ceil(rallyCountdown / 1000 - .000001);
-  const label = seconds === 1 && g.shortIntro ? "Ready" : String(seconds);
+  const label = String(seconds);
   const cueChanged = counter.hidden || counter.dataset.step !== label;
   counter.hidden = !rallyCountdown || Boolean(intro);
   if (!counter.hidden && cueChanged && !clock.paused && !document.hidden)
@@ -490,21 +489,10 @@ function updateServeHUD() {
     counter.dataset.step = label;
     $("#rally-count").textContent = label;
   }
-  updateDiveCue();
   if (g.mode === "endless") {
     const streak = $("#rally-streak"), best = $("#rally-best");
     if (streak.textContent !== String(g.rally)) streak.textContent = g.rally;
     if (best.textContent !== String(rallyBest)) best.textContent = rallyBest;
-  }
-}
-function updateDiveCue() {
-  const diveCue = $("#dive-cue");
-  const cueVisible = g.quickOpening === "incoming";
-  diveCue.hidden = !cueVisible;
-  if (cueVisible) {
-    const text = prefersTouchCue() ? "Dive on the drop · Drag toward it and release"
-      : "Dive on the drop · Move + " + controlCue("S");
-    if (diveCue.textContent !== text) diveCue.textContent = text;
   }
 }
 function useCueInput(input) {
@@ -1357,11 +1345,14 @@ function showPanel(name, returnFocus) {
       "continue-cup": "Continue " + cups[cup.tier] + " Cup",
       results: g.mode !== "tournament" ? g.mode === "quick" ? "Quick Match" : "Match complete" : cups[cup.tier] + " Cup · " +
         (cup.status === "champion" ? "Champion!" : g.roundName + (cup.status === "out" ? " · Eliminated" : " complete")),
-      cups: "Tournament", maps: "Choose court", shop: "Kit Shop", tournament: cups[cup.tier] + " Cup", solo: "1 Player", tutorial: "Tutorial", settings: "Settings", records: "Progression", achievement: "Achievements", daily: "Daily Challenge" }[name];
+      cups: "Tournament", maps: "Choose court", shop: "Shop", tournament: cups[cup.tier] + " Cup", solo: "1 Player", tutorial: "Tutorial", settings: "Settings", records: "Progression", achievement: "Achievements", daily: "Daily Challenge" }[name];
   options.replaceChildren();
   if (name === "cups") cupCards();
   else if (name === "maps") mapCards();
-  else if (name === "shop") shopPanel(options, draw, 0, homeWallet.update);
+  else if (name === "shop") shopPanel(options, draw, 0, () => {
+    homeWallet.update();
+    g.ballSkin = equippedBall(career.data.wallet);
+  });
   else if (name === "pause") pausePanel();
   else if (name === "local-controls") {
     controls();
@@ -1604,7 +1595,6 @@ function simulate() {
     return;
   }
   const input = codes.map(([l,r,j,d,p],i) => {
-    if (i === 1 && g.quickOpening === "ready") return { move: 0 };
     if (bots[i]) return bots[i](g);
     const gesture = touch.read(i);
     return {
@@ -1673,7 +1663,7 @@ function frame(t) {
       const onCourt = !clock.paused && home.hidden;
       sound.wind(onCourt && g.phase === "live" ? g.ball.speed : 0, onCourt && g.court === "rain");
       const reveal = updateScoreboard(g);
-      draw(g, tutorial, reveal);
+      draw(g, tutorial, reveal, clock.paused ? 1 : Math.max(0, Math.min(1, clock.balance / T.dt)));
       if (tutorial && !coach.hidden) updateLesson();
     }
   }

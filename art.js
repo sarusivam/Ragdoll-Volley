@@ -1,3 +1,4 @@
+import { paintBall } from "./ball-skins.js";
 import { T } from "./physics.js";
 const W = 1200,
   H = 480;
@@ -366,7 +367,7 @@ export function renderer(canvas, court = "beach") {
         rect(-14,-10,28,4,ink); rect(-14,1,28,4,ink); break;
     }
   }
-  function person(p, shadow = true, showCharge = true, pose = null) {
+  function person(p, shadow = true, showCharge = true, pose = [], blend = 1, reach = 0) {
     const warm = !p.i,
       shirt = p.kit?.shirt ?? (warm ? "#ec7650" : "#369e9c"),
       shorts = p.kit?.shorts ?? (warm ? "#894b41" : "#265f67"),
@@ -374,10 +375,14 @@ export function renderer(canvas, court = "beach") {
       hair = p.kit?.hair ?? (warm ? "#553d30" : "#3c3831"),
       edge = "#153847",
       d = p.dir;
-    const body = (b, fn, tilt = 0) => {
+    const previous = p.size === p.previousSize ? p.previousPose : null;
+    const body = (b, fn, limb = -1) => {
+      const before = previous?.[limb + 1];
+      const tilt = pose[limb] ?? 0;
       c.save();
-      c.translate(b.position.x, b.position.y);
-      c.rotate(b.angle);
+      c.translate(mix(before?.x ?? b.position.x, b.position.x, blend),
+        mix(before?.y ?? b.position.y, b.position.y, blend));
+      c.rotate(mix(before?.angle ?? b.angle, b.angle, blend));
       c.scale(d * p.size, p.size);
       if (tilt) {
         c.translate(0, -12);
@@ -396,10 +401,9 @@ export function renderer(canvas, court = "beach") {
       c.lineWidth = 1.7;
       c.stroke();
     };
-    if (shadow) oval(p.torso.position.x, 424, p.dive ? 43 : 32, 4, "#19354242");
-    if (showCharge && p.charge) {
-      c.shadowColor = "#fff890";
-      c.shadowBlur = 16;
+    if (shadow) {
+      const x = p.torso.position.x;
+      oval(mix(previous?.[0].x ?? x, x, blend), 424, 32 + 11 * reach, 4, "#19354242");
     }
     for (const k of [3, 4, 1, 2])
       body(p.limbs[k], () => {
@@ -410,7 +414,7 @@ export function renderer(canvas, court = "beach") {
           if (p.kit) rect(-6, -7, 12, 2, p.kit.trim);
           shape(-6, 12, 19, 8, 4, skin);
         } else oval(0, 14, 6, 7, skin);
-      }, pose?.[k]);
+      }, k);
     body(p.torso, () => {
       shape(-15, -22, 30, 44, 7, shirt);
       if (p.kit) jerseyPrint(p.kit);
@@ -439,11 +443,11 @@ export function renderer(canvas, court = "beach") {
       rect(-14, -9, 29, 4, shirt);
       oval(9, -1, 1.7, 2, edge);
       oval(14, 3, 3, 3, skin);
-      path(p.dive || p.charge ? "M4 -5l7 3M5 8h6" : "M4 6q3 5 8 0", null, edge, 1.5);
+      path(p.dive || (showCharge && p.charge) ? "M4 -5l7 3M5 8h6" : "M4 6q3 5 8 0", null, edge, 1.5);
       if (p.torso.velocity?.y < -5) oval(6,7,2.4,2.8,edge);
       if (p.torso.velocity && Math.abs(p.torso.velocity.x) > 3) path("M-13 -7l-12 -2 2 4Z",shirt,edge,1);
       if (p.dive) path("M-15 -7l-13 -6 3 6 -3 4Z", shirt, edge, 1.2);
-    });
+    }, 0);
     c.shadowBlur = 0;
   }
   const badges = {
@@ -505,11 +509,13 @@ export function renderer(canvas, court = "beach") {
     c.lineWidth = 2;
     c.fill();
     c.stroke();
-    rect(3, 6, 2, 17, team[p.i]);
-    path("M14 6l-6 9h5l-2 7 9-11h-5l3-5Z", p.cool && !p.charge ? "#a9bdc5" : "#ffdc49");
-    rect(21, 8, 8, 13, "#596c79");
+    rect(3, 6, 2, 17, p.kit?.shirt ?? team[p.i]);
+    path("M15 5Q16 11 20 14Q21 21 14 23Q7 22 8 16Q9 12 12 10Q11 14 14 15Q16 12 15 5Z",
+      p.cool && !p.charge ? "#9aafb7" : cream);
+    rect(23, 7, 6, 15, "#596c79");
     const ready = Math.max(0, 1 - p.cool / T.cooldown);
-    rect(21, 21 - 13 * ready, 8, 13 * ready, p.charge ? "#ffdc49" : team[p.i]);
+    const level = p.charge ? p.charge / T.powerMs : ready;
+    rect(23, 22 - 15 * level, 6, 15 * level, p.charge ? p.kit?.shirt ?? team[p.i] : cream);
     if (showSide) {
       rect(35, 6, 20, 17, p.i ? "#a8def1" : "#ffc47f");
       c.fillStyle = ink;
@@ -536,30 +542,77 @@ export function renderer(canvas, court = "beach") {
   }
   const isPower = hit => hit?.type === "power" || hit?.type === "perfect";
   const limit = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+  const mix = (from, to, blend) => from + (to - from) * blend;
+  function ease(value) {
+    const t = limit(value, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
   const ink = "#102b39", cream = "#fff3d6";
-  function drawAthlete(p, now, reduced, active) {
-    let pose;
+  function drawAthlete(p, now, reduced, active, blend) {
+    const pose = [0, 0, 0, 0, 0];
+    const time = now - (1 - blend) * T.dt;
+    let reach = 0;
+    if (active && !reduced && p.runBlend > .001) {
+      const stride = mix(p.previousStride, p.stride, blend);
+      const swing = Math.sin(stride) * mix(p.previousRunBlend, p.runBlend, blend);
+      pose[1] = -.22 * swing;
+      pose[2] = .19 * swing;
+      pose[3] = .32 * swing;
+      pose[4] = -.29 * swing;
+    }
     if (active && p.dive) {
-      const reach = p.facing * p.dir;
-      pose = [0, -.16 * reach, -.28 * reach, .18 * reach, -.14 * reach];
-      if (p.wasGrounded) {
+      const remaining = p.dive + (1 - blend) * T.dt;
+      reach = reduced ? 1 : ease((T.diveMs - remaining + T.dt) / 75) * ease(remaining / 115);
+      const direction = p.facing * p.dir;
+      const arms = direction > 0 ? [-.17, -.4] : [.4, .17];
+      pose[0] = .1 * direction * reach;
+      pose[1] += arms[0] * reach;
+      pose[2] += arms[1] * reach;
+      pose[3] += .15 * direction * reach;
+      pose[4] -= .19 * direction * reach;
+      if (p.wasGrounded && reach > .05) {
         c.save();
         c.translate(p.torso.position.x, T.floor);
         c.scale(p.facing, 1);
-        const length = reduced ? 22 : 15 + p.dive / 14;
-        path(`M-23 -2q-${length} 3 -${length + 13} 0m${length - 4} -5l-15 1`, null, surface.ink, 2);
+        c.globalAlpha *= reach * .8;
+        c.scale(reduced ? 1 : .75 + .35 * reach, 1);
+        path("M-23 -2q-25 3 -38 0m21 -5l-15 1", null, surface.ink, 2);
         c.restore();
       }
-    } else if (active && p.jumpedAt !== undefined && !p.wasGrounded) {
-      pose = [0, .25, -.26, .22, -.3];
-    } else if (active && (now - p.landedAt < 140 || (p.wasGrounded && now - p.recoveredAt < 125))) {
-      pose = [0, .12, -.17, .24, -.25];
-      const x = p.torso.position.x;
-      const eventTime = Math.max(p.landedAt ?? -Infinity, p.recoveredAt ?? -Infinity);
-      const spread = reduced ? 0 : (now - eventTime) / 16;
-      path(`M${x - 20 - spread} 418l-9 -3m${49 + 2 * spread} 3l9 -3`, null, surface.light, 2.5);
+    } else if (active && p.wasGrounded && p.jumpedAt === undefined) {
+      const age = time - Math.max(p.landedAt ?? -Infinity, p.recoveredAt ?? -Infinity);
+      if (age >= 0 && age < 190) {
+        const settle = reduced ? .65 : ease(age / 38) * (1 - ease((age - 38) / 152));
+        pose[1] += .12 * settle;
+        pose[2] -= .17 * settle;
+        pose[3] += .24 * settle;
+        pose[4] -= .26 * settle;
+        c.save();
+        c.translate(p.torso.position.x, T.floor);
+        c.scale(reduced ? 1 : 1 + age / 450, 1);
+        c.globalAlpha *= reduced ? .65 : 1 - ease(age / 190);
+        path("M-20 -4l-9 -3m49 3l9 -3", null, surface.light, 2.5);
+        c.restore();
+      }
     }
-    person(p, true, true, pose);
+    person(p, true, true, pose, blend, reach);
+  }
+
+  function drawPowerFlame(p, hit, now, reduced) {
+    const age = now - hit?.time;
+    const released = isPower(hit) && hit.side === p.i && age >= 0 && age < 140;
+    if (!p.charge && !released) return;
+    const { x, y } = p.torso.position;
+    const color = p.kit?.shirt ?? team[p.i];
+    const trim = p.kit?.trim ?? cream;
+    const flicker = reduced ? 1 : 1 + .13 * Math.sin(now / 17);
+    c.save();
+    c.translate(x, y - 6);
+    c.scale(p.dir * p.size * flicker, p.size);
+    c.globalAlpha *= released ? 1 - age / 140 : .88;
+    path("M12 13Q-13 30 -37 9Q-26 12 -23 3Q-39 0 -56 -23Q-34 -13 -25 -18Q-42 -25 -45 -39Q-20 -21 -10 -23Q6 -22 12 13Z", color, ink, 1.5);
+    path("M7 5Q-13 21 -30 8Q-18 10 -17 0Q-29 -5 -36 -15Q-22 -8 -12 -11Q-2 -12 7 5Z", trim);
+    c.restore();
   }
 
   function drawContact(g, now, reduced) {
@@ -783,7 +836,8 @@ export function renderer(canvas, court = "beach") {
     }
     c.restore();
   }
-  function draw(g, tutorial, scoreboardReveal = 0) {
+  let lastGame, lastPoseTime, lastBlend;
+  function draw(g, tutorial, scoreboardReveal = 0, blend = 1) {
     const scale = Math.min(2, devicePixelRatio || 1),
       w = Math.round(canvas.clientWidth * scale),
       h = Math.round(canvas.clientHeight * scale);
@@ -794,11 +848,16 @@ export function renderer(canvas, court = "beach") {
     }
     c = canvas.getContext("2d");
     const now = g.engine.timing.timestamp;
+    // Some lessons intentionally skip simulation steps. Hold the latest drawn pose until the next step.
+    if (lastGame === g && lastPoseTime === now) blend = Math.max(blend, lastBlend);
+    lastGame = g;
+    lastPoseTime = now;
+    lastBlend = blend;
     const reduced = g.prefs.motion;
     const shake = !reduced && g.prefs.shake && g.mode !== "demo" && isPower(g.hit) && now-g.hit.time < 105;
     // Reserve the HUD in screen pixels, including at the apex of a long lob.
     const touchLayout = canvas.parentElement.classList.contains("touch-match");
-    const hudTop = tutorial ? touchLayout ? 108 : 154 : g.quickOpening === "incoming" ? 91 : 71;
+    const hudTop = tutorial ? touchLayout ? 108 : 154 : 71;
     const safeTop = Math.max(hudTop * scale, h * .115, (67 + 30 * scoreboardReveal) * scale);
     const zoom = Math.min(w / W, (h-safeTop) / Math.max(1,H-g.ball.position.y+28));
     const left = (w - W * zoom) / 2;
@@ -878,8 +937,11 @@ export function renderer(canvas, court = "beach") {
         // Keep the small demo athlete from showing through the foreground portrait.
         c.globalAlpha = .26 * Math.min(1, Math.abs(p.torso.position.x - 305) / 130);
       }
-      if (g.mode === "demo") person(p, true, false);
-      else drawAthlete(p, now, reduced, playing);
+      if (g.mode === "demo") person(p, true, false, undefined, blend);
+      else {
+        if (playing) drawPowerFlame(p, g.hit, now, reduced);
+        drawAthlete(p, now, reduced, playing, blend);
+      }
       if (g.mode === "demo") c.globalAlpha = .26;
       if (g.phase === "live" && !tutorial && g.mode !== "demo") {
         const cueY = Math.min(455, H - 32 * scale / zoom);
@@ -893,36 +955,13 @@ export function renderer(canvas, court = "beach") {
     if (g.phase !== "feed" && (!tutorial || tutorial.opening || tutorial.index >= 3 || (tutorial.touch && tutorial.index === 2))) {
       c.save();
       if (g.mode === "demo") c.globalAlpha = .3;
-      drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle, g.mode !== "demo");
+      drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle, g.ballSkin);
       c.restore();
     }
 
   }
-  function drawBall(x, y, angle, live = false) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(angle - 0.4);
-    if (live) {
-      oval(0, 0, 26, 26, "#fff9e7");
-      oval(0, 0, 24, 24, "#102b39");
-    }
-    oval(0, 0, 22, 22, "#fff2ce");
-    c.save();
-    c.beginPath();
-    c.arc(0, 0, 22, 0, Math.PI * 2);
-    c.clip();
-    path("M-7 -8 Q-2 -24 13 -23 L24 -12 Q4 -14 -7 -8", "#f08154");
-    path("M-7 -8 Q14 -6 23 4 L18 20 Q7 1 -7 -8", "#efc751");
-    path("M-7 -8 Q6 8 1 24 L-14 22 Q-3 8 -7 -8", "#468f9e");
-    path("M-7 -8 Q-19 6 -24 1 L-24 -11Q-14 -8 -7 -8", "#ed8460");
-    c.restore();
-    oval(-7, -8, 3.6, 3, "#faf0cf");
-    c.beginPath();
-    c.arc(0, 0, 22, 0, Math.PI * 2);
-    c.strokeStyle = "#153847";
-    c.lineWidth = 2.2;
-    c.stroke();
-    c.restore();
+  function drawBall(x, y, angle, skin) {
+    paintBall(c, x, y, 22, angle - .4, skin);
   }
 
   const part = (x,y,angle) => ({position:{x,y}, angle});

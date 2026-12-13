@@ -466,23 +466,6 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   min-width: 2ch;
   text-align: center;
 }
-#dive-cue {
-  position: fixed;
-  top: calc(60px + var(--safe-t, 0px));
-  left: 50%;
-  translate: -50% 0;
-  width: max-content;
-  max-width: calc(100vw - 28px);
-  margin: 0;
-  padding: 5px 11px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--cream);
-  box-shadow: 0 2px var(--ink);
-  font: 800 clamp(12px, 2.7vh, 16px)/1.2 system-ui;
-  pointer-events: none;
-  user-select: none;
-}
 .scoreboard[data-scoring="0"] .score-side:first-child,
 .scoreboard[data-scoring="1"] .score-side:last-child {
   box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px #fff3d6;
@@ -1200,6 +1183,20 @@ dialog[data-panel=daily] { width: min(680px, 94vw); }
 .shop-bar .wallet-counter { margin-left: 4px; }
 .shop-collection { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 5px; min-height: 0; }
 .shop-filters { flex-wrap: wrap; }
+dialog.shop .shop-collection:has(.ball-shelf:not([hidden])) { grid-column: 1 / -1; }
+.ball-shelf { min-height: 0; overflow: auto; padding: 3px 4px 7px; }
+.ball-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+button.ball-card { display: grid; justify-items: center; gap: 4px; padding: 6px; color: var(--ink); text-align: center; }
+button.ball-card canvas { width: 100%; height: clamp(54px, 13vh, 110px); background-color: #bde5df; }
+button.ball-card:nth-child(3n + 2) canvas { background-color: #dfd6f2; }
+button.ball-card:nth-child(3n + 3) canvas { background-color: #ffdb9d; }
+button.ball-card[aria-pressed="true"] { border-color: #0d665d; background: #d6efe2; }
+.ball-card span { font-size: 12px; font-weight: 750; }
+.ball-shelf p { margin: 7px 0 0; font-size: 13px; }
+.ball-shelf p:empty { display: none; }
+@media (max-width: 480px) {
+  .ball-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .shop-filters button { font-size: 13px; }
 dialog.shop .shop-grid { max-height: 100%; }
 button.shop-card[hidden] { display: none; }
@@ -1557,8 +1554,6 @@ dialog[data-panel=rally-menu] { width: min(480px, 92vw); }
   paint-order: stroke fill;
   text-shadow: 0 .055em var(--ink);
 }
-#rally-countdown[data-step="Ready"] { width: auto; aspect-ratio: auto; padding: 9px 19px; border-radius: 13px; rotate: -4deg; }
-#rally-countdown[data-step="Ready"] #rally-count { font-size: clamp(24px, 7dvh, 42px); }
 .match-totals { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 5px; }
 .match-totals div, .match-totals div + div {
   min-width: 0;

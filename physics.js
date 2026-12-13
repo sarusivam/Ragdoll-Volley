@@ -98,6 +98,8 @@ function athlete(world, i) {
     cool: 0,
     ground: 0,
     facing: dir,
+    stride: 0,
+    runBlend: 0,
   };
 }
 function resizeAthlete(player, size) {
@@ -184,14 +186,6 @@ export class Game {
     this.server = 0;
     this.round();
   }
-  prepareQuickOpening() {
-    const opponent = this.players[1];
-    for (const part of opponent.parts) Body.translate(part, { x: -171, y: 0 });
-    const { x, y } = opponent.limbs[0].position;
-    this.serveFeed = { x: x - 27, y: y - 25 };
-    Body.setPosition(this.ball, this.serveFeed);
-    this.quickOpening = "ready";
-  }
   round() {
     const world = this.engine.world;
     for (const obj of [
@@ -210,7 +204,6 @@ export class Game {
     this.chaosElapsed = 0;
     this.springUsed = [false, false];
     this.trainingReturn = false;
-    this.quickOpening = null;
     this.lastTouch = this.pending = this.hit = this.netHit = this.landing = null;
     this.rally = 0;
     this.rallyReturns = [0, 0];
@@ -327,9 +320,8 @@ export class Game {
       Body.setAngularVelocity(part, -0.18 * loser.dir);
     }
     this.phase = this.score[this.server] >= this.target ? "won" : "point";
-    this.timer = this.pointDelay;
+    this.timer = T.pointDelayMs;
   }
-  get pointDelay() { return this.mode === "quick" ? 1100 : T.pointDelayMs; }
   contact(p, type, outgoing = this.ball.velocity, point = this.ball.position, spike = false, powerBoosted = false) {
     const time = this.engine.timing.timestamp;
     if ((type === "tap" || type === "save") && time - this.lastTapAt[p.i] <= 85) return;
@@ -428,6 +420,19 @@ export class Game {
         if (this.phase === "won") this.phase = "finished";
         else this.round();
         return;
+      }
+    }
+    // Snapshot the previous simulation pose for drawing between fixed steps.
+    for (const p of this.players) {
+      p.previousPose ??= p.parts.map(() => ({}));
+      p.previousSize = p.size;
+      p.previousStride = p.stride;
+      p.previousRunBlend = p.runBlend;
+      for (const [i, part] of p.parts.entries()) {
+        const previous = p.previousPose[i];
+        previous.x = part.position.x;
+        previous.y = part.position.y;
+        previous.angle = part.angle;
       }
     }
     this.players.forEach((p, i) => {
@@ -529,17 +534,6 @@ export class Game {
     if (this.phase === "serve") {
       if ((this.timer -= T.dt) <= 0) {
         this.phase = "live";
-        if (this.quickOpening === "ready") {
-          // The opponent opens with a soft shot from the front of their court.
-          const opponent = this.players[1];
-          const head = opponent.limbs[0];
-          const point = { x: head.position.x - 11, y: head.position.y - 10 };
-          Body.setPosition(this.ball, { x: point.x - 16, y: point.y - 15 });
-          const outgoing = { x: -4.25, y: -5.15 };
-          Body.setVelocity(this.ball, outgoing);
-          this.contact(opponent, "tap", outgoing, point);
-          this.quickOpening = "incoming";
-        }
       } else {
         Body.setPosition(this.ball, this.serveFeed);
         Body.setVelocity(this.ball, { x: 0, y: 0 });
@@ -577,8 +571,13 @@ export class Game {
     }
     const from = this.ball.position.x;
     Engine.update(this.engine, T.dt);
-    if (this.quickOpening === "incoming" && (this.lastTouch === 0 || this.phase !== "live"))
-      this.quickOpening = null;
+    for (const p of this.players) {
+      const moved = p.torso.position.x - p.previousPose[0].x;
+      const running = !celebrating && p.wasGrounded && !p.dive && p.jumpedAt === undefined;
+      if (running && p.size === p.previousSize) p.stride += moved * .072;
+      const runAmount = running ? Math.min(1, Math.abs(p.torso.velocity.x) / T.move) : 0;
+      p.runBlend += (runAmount - p.runBlend) * .16;
+    }
     if (this.phase === "live") {
       this.crossing(from, this.ball.position.x);
       // A drive sent back into our half by the net cannot earn credit on a later rebound.

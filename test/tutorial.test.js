@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, T } from "../physics.js";
+import { Game } from "../physics.js";
 import { Tutorial, lessons } from "../tutorial.js";
 
 test("tutorial requires movement, both diving saves and timed power contact", () => {
@@ -88,30 +88,6 @@ test("a first visit waits for the match choice and can continue into practice", 
   assert.equal(lesson.opening, null);
   assert.equal(lesson.index, 2);
   assert.equal(lesson.state, "ready");
-});
-
-test("the first Quick Match lob clears the net and offers a credited diving save", () => {
-  const game = new Game(undefined, "quick");
-  game.prepareQuickOpening();
-  game.timer = T.dt;
-  game.step([{ move: 0 }, { move: 0 }]);
-  assert.equal(game.lastTouch, 1);
-  assert.equal(game.quickOpening, "incoming");
-
-  const launch = game.hit.time;
-  let dived = false;
-  for (let i = 0; i < 160 && game.quickOpening; i++) {
-    const dive = !dived && game.engine.timing.timestamp - launch >= 875;
-    if (dive) dived = true;
-    game.step([{ move: 0, dive }, { move: 0 }]);
-  }
-  assert.equal(game.quickOpening, null);
-  assert.equal(game.netHit, null);
-  assert.equal(game.hit?.type, "save");
-  assert.equal(game.sideStats[0].saves, 1);
-  game.round();
-  assert.equal(game.quickOpening, null);
-  assert.equal(game.phase, "serve");
 });
 
 test("touch tutorial accepts a dive release with no held movement in both directions", () => {
