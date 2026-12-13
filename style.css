@@ -427,7 +427,7 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   border-radius: 14px;
   background: #fff1cf;
   box-shadow: 0 3px #123e43, 0 5px 8px #102b3940;
-  pointer-events: auto;
+  pointer-events: none;
 }
 .score-side, .result-score {
   --team-paper: var(--player-one);
@@ -477,7 +477,7 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   opacity: var(--reveal);
   visibility: hidden;
 }
-.scoreboard[data-revealed] .score-names { visibility: visible; pointer-events: auto; }
+.scoreboard[data-revealed] .score-names { visibility: visible; }
 .score-name {
   padding: 5px 5px 4px;
   font: 800 clamp(11px, 2.7vh, 15px)/1.25 system-ui, sans-serif;
@@ -1874,73 +1874,119 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
+  --touch-t: max(var(--safe-t), var(--view-t, 0px));
+  --touch-r: max(var(--safe-r), var(--view-r, 0px));
+  --touch-b: max(var(--safe-b), var(--view-b, 0px));
+  --touch-l: max(var(--safe-l), var(--view-l, 0px));
 }
 .touch-device {
   height: 100dvh;
 }
 .touch-match #court {
-  width: calc(100% - var(--safe-l) - var(--safe-r));
-  height: calc(100% - var(--safe-t) - var(--safe-b));
-  margin: var(--safe-t) var(--safe-r) 0 var(--safe-l);
+  position: fixed;
+  top: var(--touch-t);
+  left: var(--touch-l);
+  width: calc(100% - var(--touch-l) - var(--touch-r));
+  height: calc(100% - var(--touch-t) - var(--touch-b));
   touch-action: none;
   -webkit-touch-callout: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 #touch-controls {
-  --stick-size: clamp(72px, 16dvh, 98px);
-  --power-size: clamp(54px, 13dvh, 72px);
+  --stick-size: clamp(100px, 27dvh, 128px);
+  --power-size: clamp(56px, 14dvh, 72px);
   position: fixed;
-  inset: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  inset: var(--touch-t) var(--touch-r) var(--touch-b) var(--touch-l);
   pointer-events: none;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
-#touch-controls[inert] { opacity: .4; }
+#touch-controls[inert] { opacity: .46; }
+#touch-controls[data-local="true"] {
+  --stick-size: clamp(84px, 22dvh, 112px);
+  --power-size: clamp(48px, 12dvh, 64px);
+}
 .touch-player { --touch-team: var(--player-one); }
 .touch-player[data-side="1"] { --touch-team: var(--player-two); }
 .touch-player-label { display: none; }
 #touch-controls[data-local="true"] .touch-player-label {
   position: absolute;
   display: block;
-  top: -13px;
+  top: -8px;
   left: 50%;
   translate: -50% 0;
-  padding: 2px 5px;
+  padding: 2px 4px;
   border: 1px solid var(--ink);
   border-radius: 5px;
   background: var(--touch-team);
-  font: italic 900 11px/1 system-ui;
+  font: 900 10px/1 system-ui;
+}
+#touch-controls[data-local="true"] .touch-stick .touch-player-label {
+  top: 11%;
+  left: 24%;
 }
 
 .touch-stick, .touch-power {
   position: relative;
   box-sizing: border-box;
   display: grid;
-  flex: none;
   place-items: center;
   border: 2px solid var(--ink);
   border-radius: 50%;
+  color: var(--ink);
   -webkit-tap-highlight-color: transparent;
 }
 .touch-stick {
   width: var(--stick-size);
   aspect-ratio: 1;
-  background: radial-gradient(circle, #142e3e 0 49%, #375868 51% 71%);
-  border-color: #ffefcf;
-  box-shadow: 0 3px var(--ink), inset 0 0 0 4px #142e3e;
+  background: #fff4d6a8;
+  box-shadow: 0 3px #123e43b8, inset 0 0 0 3px var(--touch-team);
 }
-.touch-stick svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff0d0; }
-.stick-knob {
-  position: absolute;
-  inset: 31%;
-  z-index: 1;
+.stick-center {
+  width: 19%;
+  aspect-ratio: 1;
   border: 2px solid var(--ink);
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 29%, #fff0cb, var(--touch-team) 53%);
-  box-shadow: 0 0 0 1px #ffefcff0, 0 3px #102f40;
-  translate: var(--stick-x, 0) var(--stick-y, 0);
-  pointer-events: none;
+  background: #fff4d6cf;
+  box-shadow: 0 2px #123e4399;
+}
+.stick-sector {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: 900 9px/1 system-ui;
+  text-transform: uppercase;
+}
+.stick-sector svg {
+  width: 14px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stick-sector[data-direction="up"] { top: 4%; }
+.stick-sector[data-direction="down"] { bottom: 5%; }
+.stick-sector[data-direction="left"] { left: 7%; }
+.stick-sector[data-direction="right"] { right: 7%; }
+.touch-stick[data-horizontal="left"] [data-direction="left"],
+.touch-stick[data-horizontal="right"] [data-direction="right"],
+.touch-stick[data-vertical="up"] [data-direction="up"],
+.touch-stick[data-vertical="down"] [data-direction="down"] {
+  border-color: var(--ink);
+  background: var(--touch-team);
+  box-shadow: inset 0 1px #fff8;
+  transform: translateY(1px);
+}
+.touch-stick:is([data-horizontal="left"], [data-horizontal="right"], [data-vertical="up"], [data-vertical="down"]) {
+  box-shadow: 0 1px #123e43b8, inset 0 0 0 3px var(--touch-team);
 }
 .touch-power {
   width: var(--power-size);
@@ -1948,44 +1994,56 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
   align-content: center;
   gap: 2px;
   padding: 0;
-  background: var(--touch-team);
-  box-shadow: 0 4px var(--ink), inset 0 -5px #102f4026, inset 0 3px #fff7dc;
+  background: #fff4d6ed;
+  box-shadow: 0 4px var(--ink), inset 0 0 0 3px var(--touch-team);
   font: italic 950 clamp(10px, 2.25dvh, 13px)/1 system-ui;
   text-transform: uppercase;
+  transition: none;
 }
-.touch-power svg { width: 17px; height: 20px; fill: var(--ink); }
+.touch-power svg { width: 17px; height: 20px; fill: currentColor; }
 #touch-controls .touch-stick {
   position: absolute;
   translate: -50% -50%;
-  opacity: .58;
 }
+#touch-controls .touch-stick[hidden] { display: none; }
 #touch-controls .touch-power {
   position: absolute;
   right: clamp(15px, 3vw, 30px);
   bottom: clamp(14px, 4dvh, 25px);
-  opacity: .86;
+  touch-action: none;
 }
 #touch-controls:not([inert]) .touch-power { pointer-events: auto; }
-#touch-controls[data-power="left"][data-local="false"] .touch-power,
-#touch-controls[data-local="true"] .touch-player[data-side="0"] .touch-power {
+#touch-controls[data-power="left"][data-local="false"] .touch-power {
   right: auto;
   left: clamp(15px, 3vw, 30px);
 }
-#touch-controls .touch-power:hover:not(:disabled) { transform: none; background: var(--touch-team); }
-#touch-controls .touch-power.held { opacity: 1; transform: translateY(3px); filter: brightness(1.2); box-shadow: 0 1px var(--ink); }
+#touch-controls[data-local="true"] .touch-player[data-side="0"] .touch-power {
+  right: calc(50% + clamp(22px, 5vw, 60px));
+}
+#touch-controls[data-local="true"] .touch-player[data-side="1"] .touch-power {
+  right: auto;
+  left: calc(50% + clamp(22px, 5vw, 60px));
+}
+#touch-controls .touch-power:hover:not(.held) { transform: none; background: #fff4d6ed; }
+#touch-controls .touch-power.held { transform: translateY(3px); background: var(--touch-team); box-shadow: 0 1px var(--ink); }
 
 .touch-device button { touch-action: manipulation; }
 .touch-device :is(#menu, #practice-retry, #skip-lesson, #back, dialog button, #versus button) { min-height: 44px; }
 .touch-device :is(#menu, #skip-lesson, #free-play-label, #practice-hud, #chaos-warning, #rally-board) {
-  top: calc(8px + var(--safe-t));
+  top: calc(8px + var(--touch-t));
 }
-.touch-device #menu { left: calc(10px + var(--safe-l)); }
-.touch-device #skip-lesson { left: calc(98px + var(--safe-l)); }
-.touch-device :is(#free-play-label, #practice-hud, #chaos-warning) { right: calc(10px + var(--safe-r)); }
-.touch-device #free-play-label { right: auto; left: 50%; translate: -50% 0; }
+.touch-device #menu { left: calc(10px + var(--touch-l)); }
+.touch-device #skip-lesson { left: calc(98px + var(--touch-l)); }
+.touch-device :is(#free-play-label, #practice-hud, #chaos-warning) { right: calc(10px + var(--touch-r)); }
+.touch-device #free-play-label { right: auto; translate: -50% 0; }
+.touch-match :is(#free-play-label, .scoreboard, #rally-countdown) {
+  left: calc(50% + (var(--touch-l) - var(--touch-r)) / 2);
+}
+.touch-match .scoreboard { top: calc(8px + var(--touch-t)); }
+.touch-match #rally-countdown { top: calc(50% + (var(--touch-t) - var(--touch-b)) / 2); }
 .touch-match .lesson-card {
-  top: calc(8px + var(--safe-t));
-  right: calc(12px + var(--safe-r));
+  top: calc(8px + var(--touch-t));
+  right: calc(12px + var(--touch-r));
   width: clamp(200px, 45%, 388px);
   padding: 7px 10px;
   border-radius: 10px;
@@ -2003,17 +2061,30 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 .touch-choices button[aria-pressed="true"] { background: #ffc47f; }
 .touch-preview {
   --touch-team: #ffc47f;
-  --stick-size: 32px;
+  --stick-size: 43px;
   --power-size: 26px;
   position: relative;
   display: block;
-  height: 54px;
+  height: 63px;
   margin-bottom: 7px;
   border: 1px solid var(--ink);
   border-radius: 6px;
   background: linear-gradient(#8ed9eb 0 70%, #e9be8b 70%);
 }
-.touch-preview .touch-stick { position: absolute; top: 7px; left: calc(50% - 16px); opacity: .6; }
+.touch-preview .touch-stick { position: absolute; top: 6px; left: calc(50% - 22px); }
+.touch-preview .stick-sector { padding: 0; font-size: 5px; }
+.touch-preview .stick-sector svg { width: 7px; height: 6px; }
+.touch-sample {
+  position: absolute;
+  top: 22px;
+  left: calc(50% - 6px);
+  width: 10px;
+  aspect-ratio: 1;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff4d6aa;
+  background: var(--touch-team);
+}
 .touch-preview .touch-power { position: absolute; right: 6px; bottom: 5px; }
 .touch-preview[data-power="left"] .touch-power { left: 6px; right: auto; }
 .touch-preview .touch-power svg { width: 10px; height: 13px; }

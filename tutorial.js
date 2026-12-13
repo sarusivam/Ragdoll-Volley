@@ -84,7 +84,6 @@ export class Tutorial {
     if (this.index < 2) control.move = input.move;
     else if (this.index === 2) {
       control.jump = input.jump;
-      control.jumpHeld = input.jumpHeld;
       if (this.touch) {
         control.move = input.move;
         if (this.state === "ready" && (input.jump || this.elapsed > 1100)) {
@@ -112,7 +111,8 @@ export class Tutorial {
         return;
       }
       if (this.state === "prompt" && (dive ? input.dive : input.power)) {
-        if (dive && (input.diveDirection || input.move) !== this.diveDirection) {
+        const direction = input.diveDirection === 0 ? player.dir : input.diveDirection ?? input.move;
+        if (dive && direction !== this.diveDirection) {
           this.state = "retry";
           this.elapsed = 0;
           return;

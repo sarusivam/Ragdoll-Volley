@@ -1,6 +1,6 @@
 # Ragdoll Volley
 
-Mobile and tablet gameplay · 9 December 2026
+Mobile and tablet gameplay · 13 December 2026
 
 Ragdoll Volley is a browser volleyball game for one player or two people sharing a device. It supports touch and keyboard controls. Automatic contact makes the first return approachable. Reading a low ball, diving to save it, setting it and timing a power shot are the core skills. Beach, Moon, City and Rooftop share one physics model. Tropical Rain also uses that model.
 
@@ -23,7 +23,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 
 ## Player paths
 
-- **First visit** starts a single interactive Beach feed. Move with A/D or the joystick and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive and power lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
+- **First visit** starts a single interactive Beach feed. Move with A/D or the floating direction pad and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive and power lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
 - **Home** gives Quick Match top billing and shows the first player's actual outfit and places the current coin balance beside the sound control. The dimmed and muted background demo uses bots and skips pickups, scoring, trails and celebrations.
 - **Quick Match** starts in one action with the saved Player 1 outfit and plays first to five. It draws an eligible court at random for each new match and rematch, skipping the last Quick court when alternatives exist. Change Court overrides the draw for one match without affecting the shared manual court preference. The adaptive bot starts each match at the saved estimate.
 - **2 Player** shows a one-time guide with both current keyboard bindings on desktop before court selection. Confirm the court to see a short illustrated matchup with both saved profiles, then play first to 10. Enter or Skip starts the serve sequence immediately. Reduced motion presents a static matchup.
@@ -34,7 +34,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 - **Kit Shop** starts fresh lockers with Sunset and Lagoon. Existing lockers keep their original starter entitlements, owned designs and player outfits. Illustrated player tabs open each side’s equipped profile. Appearance edits the player name, skin tone, and hair color with a live preview. Names and appearance save independently for each player. Owned and Available groups organize the collection, and Available jerseys sort by price. Cards identify designs by their artwork, with accessible jersey numbers. Equipped status appears on the selected player’s kit card and preview. Buying unlocks a kit for both players. Equipping is a separate action.
 - **Tutorial** starts with a short live feed, then presents jumping, directional saves and power timing. After the last power-shot exercise, a paused guide explains that hitting the ball into a floating power-up collects it. It shows Growth, Double Jump, Speed and Power Boost together. The guide stays open until Next starts one Quick Match with fresh input and a regular serve. The lesson timing ring and the wrong-direction, too-early and too-late retries remain.
 - **Progression** opens on Achievements from Home. Daily Challenge follows Achievements in the navigation. Solo and 1v1 show mode, difficulty and player-side records. Achievements shows illustrated cards with a dedicated status row, goal and progress where applicable. Earned rewards have a green claim button with the coin amount inside the card footer. Claimed rewards show a persistent Claimed state. Cards open by mouse or keyboard. The detail view has the full goal and progress. Back and Escape return focus to the selected card.
-- **Settings** groups volume and mute under Sound, places reduced motion and screen shake under Display, and lets players rebind both sets of keyboard controls and Pause. On touch devices, Touch Controls previews and saves the corner of the solo Power button. Bindings are stored locally and can be reset to defaults. Duplicate assignments are rejected. Escape remains available for pausing and canceling a key change. Reduced motion defaults to the browser preference until explicitly set.
+- **Settings** groups volume and mute under Sound, places reduced motion and screen shake under Display, and lets players rebind both sets of keyboard controls and Pause. On touch devices, Touch Controls shows a sample pad activation and saves the selected solo Power corner. Bindings are stored locally and can be reset to defaults. Duplicate assignments are rejected. Escape remains available for pausing and canceling a key change. Reduced motion defaults to the browser preference until explicitly set.
 
 ## Phase 3 modes
 
@@ -61,31 +61,37 @@ Input uses physical `KeyboardEvent.code`. Movement uses held keys. Jump, dive an
 
 | Gesture | Action |
 | --- | --- |
-| Press and drag left or right | Bring up the joystick at the press and move in that direction |
-| Push up, including diagonally | Jump, or keep holding up to jump again on landing. To spend Double Jump while airborne, lower the stick and push it up again without lifting your thumb |
-| Release after moving sideways | Dive in the last sideways direction. A centered tap and an upward-only gesture leave the dive unused |
-| Tap Power | Arm the existing brief power-shot window. A powered shot needs valid ball contact |
+| Touch a free spot on the court | Show a neutral floating pad at the touch |
+| Drag left or right | Move at keyboard speed while held |
+| Drag up, up-left or up-right | Queue one Jump. Diagonals also hold movement |
+| Drag down-left or down-right | Queue one Dive in that screen direction and hold movement |
+| Drag straight down | Queue one Dive with any held horizontal direction, or toward the net when neutral |
+| Lift the direction thumb | Stop held movement and dismiss the pad |
+| Touch down on Power | Queue one Power press. The existing contact window and cooldown apply |
 
-In solo and Tutorial, press anywhere on the court to bring up the joystick. In 2 Player, the left half belongs to P1 and the right half to P2. A joystick stays inside its assigned half and disappears when released. Each finger keeps its original control even when it crosses the center. The Power buttons stay in the lower corners, one per player. Solo and Tutorial share the saved Power corner. Pausing, rotating, switching modes, losing visibility, or cancelling a gameplay touch clears held and queued inputs. A fresh touch starts the next gesture. The touch Tutorial uses a high jump feed, both directional saves, and timed Power feeds before opening the Power-ups guide.
+Jump and Dive trigger on entry. Return toward the center to rearm the vertical action. A second upward entry can spend a Double Jump pickup while airborne. Lifting the thumb queues no Dive. Power can be pressed at the same time as Dive or later in the slide. A held Power press fires once. Each direction pad measures movement from the original touch, even when its artwork shifts to fit at the edge.
 
-Home and menus support portrait and landscape, with scrollable content where needed. Touch gameplay uses landscape with at least a 500 × 300 CSS-pixel visible frame. When space runs out, Rotate to play pauses the match or intro. Resume becomes available once the frame fits. The translucent controls overlay the full-height court. The camera reserves space above the ball for the HUD. Safe-area insets protect controls from cutouts and the home indicator. All inputs still feed the same 120 Hz simulation.
+Solo and Tutorial share the saved lower-left or lower-right Power corner. In local 2 Player, start a pad on your own half. Each Power target sits near the lower inner edge of its half, with a center gap and P1 or P2 labels. Each player can hold one direction pointer and one Power pointer simultaneously. Ownership stays with the original control after a pointer crosses the net or another target. Pause, blur, hidden pages, rotation, viewport changes, mode changes and restarts clear all inputs. Cancellation clears the affected touch control. Resume requires a fresh press. The touch Tutorial teaches a high jump, both directional dives and Power timing before the Power-ups guide.
+
+Home and menus support portrait and landscape. The touch court requires a landscape safe area of at least 500 × 300 CSS pixels in solo and 640 × 330 in local play. A frame below the minimum pauses with a rotate or enlarge prompt. The translucent controls overlay the court, and all gameplay inputs feed the same 120 Hz simulation. Power targets appear dimmed during count-in, and controls are inactive during versus, Pause and results.
 
 ### Mobile verification
 
-Chrome 153.0.8010.36 was tested with emulated touch and a desktop keyboard. Physical phones and tablets were unavailable for this pass.
+Verified in Chrome 153.0.8010.36 with emulated touch and a desktop keyboard. Browser checks used native pointer events and stepped the simulation deterministically for the tutorial and staged contacts.
 
 | Browser frame | Checks |
 | --- | --- |
-| 800 × 450 landscape | Both solo Power corners, the full touch Tutorial, Quick Match and Rematch, and a City Cup semifinal started from the quarterfinal result fixture |
-| 1080 × 607 landscape | Full 2 Player match, both floating sticks with simultaneous Power taps, pointer capture across the center, and independent and simultaneous dives |
-| 667 × 375 landscape | Pause, rotation, focus loss, cancellation, return Home, a high lob, and two jumps using a seeded Double Jump pickup |
-| 360 × 780 and 390 × 844 portrait | Menu navigation, shop, settings, progression, results and standings. Rotate to play keeps the court paused |
-| 800 × 450 embedded | Touch gameplay fits inside the frame. Resizing the frame to portrait prompts rotation |
-| 1200 × 720 desktop | Keyboard movement, dive, Pause and keyboard help |
+| 667 × 375 and 800 × 450 landscape solo | Neutral starts across the court and near a simulated safe-area edge, movement and release, both Power corners and reload, cancellation, Pause, rotation and zoom while holding, blur and page hiding. Checked a high lob and pad readability on Beach, Moon, Rooftop and Tropical Rain |
+| 800 × 450 landscape Tutorial | Completed the first return, jump, both directional dives and both Power lessons. Opened the Power-ups guide, finished a Quick Match from a staged match point and used Rematch |
+| 800 × 450 and 1080 × 607 landscape 2 Player | Count-in, four-pointer capture, cross-center ownership, cancellation and Perfect power dives from both sides in one staged rally |
+| 390 × 844 portrait | Settings, Kit Shop, player name editing and the local rotate prompt |
+| 821 × 462 desktop embed | Keyboard movement and dive, mouse isolation, Pause and the nested relative-base production build |
 
-The Node suite and relative-base build passed. The production bundle opened the touch Tutorial under a nested URL.
+The Node suite covers sector thresholds and reset, Double Jump re-entry, neutral Dive, quick releases, both Dive and Power event orders, cancellation, and the solver’s Power timing. The suite and relative-base build pass. The development QA gallery’s Quick Match result also opens a playable Rematch. The production bundle excludes QA fixtures and verification media.
 
-[Solo Power on left](docs/mobile/solo-left.png) · [Solo Power on right](docs/mobile/solo-right.png) · [2 Player](docs/mobile/two-player.png) · [Mobile results](docs/mobile/mobile-results.png)
+Real iPhone Safari and Android Chrome solo verification is pending. Shared-phone ergonomics and two-person tablet play are separate pending release checks. They require two people on the same physical device to verify reach, grip, visibility, intentional dives and Power timing.
+
+[Solo](docs/mobile/floating-pad-solo.png) · [Local 2 Player](docs/mobile/floating-pad-2-player.png) · [Perfect power dive capture](docs/mobile/power-dive.webm)
 
 ## Simulation and feedback
 
@@ -196,7 +202,7 @@ Version 1 career saves load with an empty wallet. Reward claims check the latest
 | --- | --- |
 | `index.html`, `style.css` | Canvas, HUD, home, dialogs and responsive design |
 | `main.js`, `flow.js` | Application transitions, settings, focus, inputs and time |
-| `touch-controls.js` | Pointer capture, joystick gestures, Power taps and layout previews |
+| `touch-controls.js` | Pointer capture, direction-pad sectors, Power presses and layout previews |
 | `career.js`, `records.js` | Result processing, atomic career and cup saves, and Records & Achievements |
 | `physics.js` | Matter world, contacts, statistics, skills, scores and pickups |
 | `art.js`, `cup-art.js` | Cached backdrops, athlete and jersey drawings, posters and simulation-timed effects |

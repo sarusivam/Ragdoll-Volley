@@ -309,7 +309,7 @@ export function showVersus(root, draw, game, info, skip, touch = false) {
     const name = document.createElement("strong");
     name.textContent = game.names[i];
     const hint = document.createElement("small");
-    hint.textContent = i ? game.difficulty : touch ? "Drag to move · Up to jump · Release to dive" : "A D Move / W Jump / S Dive / Space Power";
+    hint.textContent = i ? game.difficulty : touch ? "Drag to move · Up to jump · Down to dive · Tap Power" : "A D Move / W Jump / S Dive / Space Power";
     side.append(picture(draw, player.kit, i), name, hint);
     root.append(side);
   });
@@ -368,7 +368,7 @@ function matchup(root, draw, game, info, skip, touch) {
   if (touch && game.mode === "local") {
     const hint = document.createElement("p");
     hint.className = "matchup-touch-hint";
-    hint.textContent = "Press your half to move · P1 left · P2 right";
+    hint.textContent = "Touch your half to move · Drag down to dive · Tap your Power button";
     poster.append(title, athletes, hint, button);
   } else poster.append(title, athletes, button);
   root.append(backdrop, poster);

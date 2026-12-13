@@ -1,11 +1,15 @@
 const moveThreshold = 0.24;
-const jumpThreshold = 0.58;
-const jumpReset = 0.38;
-const knobTravel = 65;
-export const touchHelp = "Press the court for the joystick. Drag sideways to move. Push up to jump or hold up to jump again on landing. Release after moving sideways to dive. Tap Power before contact.";
+const actionThreshold = 0.58;
+const actionReset = 0.38;
+const verticalSlope = 0.65;
+const shadowClearance = 5;
+export const touchHelp = "Touch the court and drag sideways to move. Drag up to jump or diagonally down to dive in that direction. Tap Power just before contact.";
 
-const stickArt = `<span class="stick-knob" aria-hidden="true"></span>
-  <svg viewBox="0 0 80 80" aria-hidden="true"><path d="m11 40 7-5v10zM69 40l-7-5v10zM40 9l-6 8h12z"/></svg>`;
+const stickArt = `<span class="stick-center"></span>
+  <span class="stick-sector" data-direction="left"><svg viewBox="0 0 16 16"><path d="m10 3-5 5 5 5"/></svg></span>
+  <span class="stick-sector" data-direction="right"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></span>
+  <span class="stick-sector" data-direction="up"><svg viewBox="0 0 16 16"><path d="m3 10 5-5 5 5"/></svg>Jump</span>
+  <span class="stick-sector" data-direction="down">Dive<svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></span>`;
 const powerArt = `<svg viewBox="0 0 24 28" aria-hidden="true"><path d="m13 1-10 15h8l-1 11 11-16h-8l3-10z"/></svg>`;
 
 export function touchLayoutPreview(side) {
@@ -13,48 +17,52 @@ export function touchLayoutPreview(side) {
   preview.className = "touch-preview";
   preview.dataset.power = side;
   preview.setAttribute("aria-hidden", "true");
-  preview.innerHTML = `<span class="touch-stick">${stickArt}</span><span class="touch-power">${powerArt}</span>`;
+  preview.innerHTML = `<span class="touch-stick">${stickArt}</span>
+    <span class="touch-sample"></span><span class="touch-power">${powerArt}</span>`;
   return preview;
 }
 
-export function createTouchControls(root, surface, interrupt) {
+export function touchFrameFits(width, height, local) {
+  return width > height && width >= (local ? 640 : 500) && height >= (local ? 330 : 300);
+}
+
+export function createTouchControls(root, surface, heldDirection = () => 0) {
+  const enabled = () => !root.hidden && !root.inert;
+  const canStart = event => enabled() && event.pointerType !== "mouse" && event.button === 0;
   const players = [0, 1].map(side => {
     const group = document.createElement("div");
     group.className = "touch-player";
     group.dataset.side = side;
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "Player " + (side + 1) + " touch controls");
-    group.innerHTML = `<div class="touch-stick" aria-hidden="true" hidden>${stickArt}</div>
+    group.innerHTML = `<div class="touch-stick" aria-hidden="true" hidden>${stickArt}
+        <span class="touch-player-label">P${side + 1}</span></div>
       <button type="button" class="touch-power" tabindex="-1" aria-label="Player ${side + 1} Power">
         ${powerArt}<span>Power</span><span class="touch-player-label" aria-hidden="true">P${side + 1}</span>
       </button>`;
     root.append(group);
     const stick = group.querySelector(".touch-stick");
     const power = group.querySelector(".touch-power");
-    const player = { group, jumpHeld: false, move: 0, jump: false, diveDirection: 0, shot: false };
-    let joystick, powerFinger;
+    let pad, powerFinger, move = 0, jump = false, diveDirection, shot = false;
 
-    function center() {
-      joystick = undefined;
-      player.move = 0;
-      player.jumpHeld = false;
-      stick.style.removeProperty("--stick-x");
-      stick.style.removeProperty("--stick-y");
+    function endPad() {
+      const id = pad?.id;
+      pad = undefined;
+      move = 0;
+      delete stick.dataset.horizontal;
+      delete stick.dataset.vertical;
       stick.hidden = true;
+      if (id !== undefined && surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
     }
-    player.clear = () => {
-      const stickId = joystick?.id, powerId = powerFinger;
-      center();
+    function endPower() {
+      const id = powerFinger;
       powerFinger = undefined;
       power.classList.remove("held");
-      player.jump = player.shot = false;
-      player.diveDirection = 0;
-      if (stickId !== undefined && surface.hasPointerCapture(stickId)) surface.releasePointerCapture(stickId);
-      if (powerId !== undefined && power.hasPointerCapture(powerId)) power.releasePointerCapture(powerId);
-    };
+      if (id !== undefined && power.hasPointerCapture(id)) power.releasePointerCapture(id);
+    }
 
-    player.start = (event, bounds, local) => {
-      if (joystick) return;
+    function start(event, bounds, local) {
+      if (pad) return;
       event.preventDefault();
       surface.setPointerCapture(event.pointerId);
       stick.hidden = false;
@@ -62,58 +70,78 @@ export function createTouchControls(root, surface, interrupt) {
       const half = bounds.width / 2;
       const minX = local ? side * half : 0;
       const maxX = local ? minX + half : bounds.width;
-      // Clamp the artwork at an edge, while keeping the actual press as the neutral origin.
+      // Artwork can shift at an edge. Drag distances still start at the press.
       const x = Math.max(minX + radius, Math.min(maxX - radius, event.clientX - bounds.left));
-      const y = Math.max(radius, Math.min(bounds.height - radius, event.clientY - bounds.top));
+      const y = Math.max(radius, Math.min(bounds.height - radius - shadowClearance, event.clientY - bounds.top));
       stick.style.left = x + "px";
       stick.style.top = y + "px";
-      joystick = {
-        id: event.pointerId, x: event.clientX, y: event.clientY,
-        radius: stick.clientWidth * 0.37, direction: 0, up: false,
-      };
-    };
+      pad = { id: event.pointerId, x: event.clientX, y: event.clientY, radius: radius * 0.74, vertical: "" };
+    }
     surface.addEventListener("pointermove", event => {
-      if (joystick?.id !== event.pointerId) return;
-      const x = (event.clientX - joystick.x) / joystick.radius;
-      const y = (event.clientY - joystick.y) / joystick.radius;
-      const limit = Math.max(1, Math.hypot(x, y));
-      player.move = Math.abs(x) >= moveThreshold ? Math.sign(x) : 0;
-      if (player.move) joystick.direction = player.move;
-      if (!joystick.up && -y >= jumpThreshold) {
-        player.jump = joystick.up = true;
-      } else if (-y < jumpReset) joystick.up = false;
-      player.jumpHeld = joystick.up;
-      stick.style.setProperty("--stick-x", knobTravel * x / limit + "%");
-      stick.style.setProperty("--stick-y", knobTravel * y / limit + "%");
+      if (pad?.id !== event.pointerId) return;
+      const x = (event.clientX - pad.x) / pad.radius;
+      const y = (event.clientY - pad.y) / pad.radius;
+      const vertical = Math.abs(y);
+      move = Math.abs(x) >= moveThreshold ? Math.sign(x) : 0;
+      stick.dataset.horizontal = move < 0 ? "left" : move > 0 ? "right" : "";
+      if (vertical < actionReset) pad.vertical = "";
+      if (!pad.vertical && vertical >= actionThreshold && vertical >= Math.abs(x) * verticalSlope) {
+        pad.vertical = y < 0 ? "up" : "down";
+        if (y < 0) jump = true;
+        else diveDirection ??= move || heldDirection(side);
+      }
+      stick.dataset.vertical = pad.vertical;
     });
     surface.addEventListener("pointerup", event => {
-      if (joystick?.id !== event.pointerId) return;
-      player.diveDirection = joystick.direction;
-      center();
+      if (pad?.id === event.pointerId) endPad();
     });
 
     power.addEventListener("pointerdown", event => {
-      if (event.pointerType === "mouse" || event.button !== 0 || powerFinger !== undefined) return;
+      if (!canStart(event) || powerFinger !== undefined) return;
       event.preventDefault();
+      power.setPointerCapture(event.pointerId);
       powerFinger = event.pointerId;
-      power.setPointerCapture(powerFinger);
       power.classList.add("held");
+      shot = true;
     });
     power.addEventListener("pointerup", event => {
-      if (powerFinger !== event.pointerId) return;
-      player.shot = true;
-      powerFinger = undefined;
-      power.classList.remove("held");
+      if (powerFinger === event.pointerId) endPower();
     });
+
     for (const eventName of ["pointercancel", "lostpointercapture"]) {
-      surface.addEventListener(eventName, event => { if (joystick?.id === event.pointerId) interrupt(); });
-      power.addEventListener(eventName, event => { if (powerFinger === event.pointerId) interrupt(); });
+      surface.addEventListener(eventName, event => {
+        if (pad?.id !== event.pointerId) return;
+        jump = false;
+        diveDirection = undefined;
+        endPad();
+      });
+      power.addEventListener(eventName, event => {
+        if (powerFinger !== event.pointerId) return;
+        shot = false;
+        endPower();
+      });
     }
-    return player;
+
+    return {
+      group, start,
+      clear() {
+        endPad();
+        endPower();
+        jump = shot = false;
+        diveDirection = undefined;
+      },
+      read() {
+        const input = { move, jump, dive: diveDirection !== undefined, diveDirection, power: shot };
+        jump = shot = false;
+        diveDirection = undefined;
+        return input;
+      },
+    };
   });
+
   surface.addEventListener("pointerdown", event => {
-    if (event.pointerType === "mouse" || event.button !== 0 || root.hidden || root.inert) return;
-    const bounds = surface.getBoundingClientRect();
+    if (!canStart(event)) return;
+    const bounds = root.getBoundingClientRect();
     const local = root.dataset.local === "true";
     const side = Number(local && event.clientX >= bounds.left + bounds.width / 2);
     players[side].start(event, bounds, local);
@@ -123,21 +151,18 @@ export function createTouchControls(root, surface, interrupt) {
   });
   root.addEventListener("contextmenu", event => event.preventDefault());
 
+  function clear() { players.forEach(player => player.clear()); }
   return {
     configure(local, powerSide) {
-      root.dataset.local = local;
+      if (root.dataset.local !== String(local)) clear();
+      root.dataset.local = String(local);
       root.dataset.power = powerSide;
       players[1].group.hidden = !local;
     },
-    clear() { players.forEach(player => player.clear()); },
-    read(side) {
-      const player = players[side];
-      const input = { move: player.move, jump: player.jump, jumpHeld: player.jumpHeld, diveDirection: player.diveDirection, power: player.shot };
-      player.jump = player.shot = false;
-      player.diveDirection = 0;
-      return input;
-    },
+    clear,
+    read(side) { return players[side].read(); },
     show(visible, enabled) {
+      if (!enabled && !root.inert) clear();
       root.hidden = !visible;
       root.inert = !enabled;
     },

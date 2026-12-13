@@ -4,7 +4,7 @@ import { advanceSeason, advanceSurvival, assignSeasonCourt, chaosModifiers, chao
 import { openRallyScores } from "./rally-scores.js";
 import { createScoreboard } from "./scoreboard.js";
 import { Clock } from "./flow.js";
-import { createTouchControls, touchHelp, touchLayoutPreview } from "./touch-controls.js";
+import { createTouchControls, touchFrameFits, touchHelp, touchLayoutPreview } from "./touch-controls.js";
 import { Tutorial, lessons, pickupTips } from "./tutorial.js";
 import { Game, T } from "./physics.js";
 import { renderer } from "./art.js";
@@ -21,15 +21,22 @@ import { loadLocker, roster, duo, appearance, playerName, shopPanel, showVersus 
 const versus = document.querySelector("#versus");
 const $ = selector => document.querySelector(selector);
 const clock = new Clock();
-const touchDevice = matchMedia("(pointer: coarse)");
+const touchDevice = matchMedia("(any-pointer: coarse)");
+const touchRoot = $("#touch-controls");
 const supportsTouch = () => touchDevice.matches;
 function needsLandscape() {
   if (!supportsTouch()) return false;
-  const width = window.visualViewport?.width ?? innerWidth;
-  const height = window.visualViewport?.height ?? innerHeight;
-  return width <= height || width < 500 || height < 300;
+  const insets = getComputedStyle(touchRoot);
+  const px = side => parseFloat(insets[side]) || 0;
+  const width = innerWidth - px("left") - px("right");
+  const height = innerHeight - px("top") - px("bottom");
+  return !touchFrameFits(width, height, g.mode === "local");
 }
-const touch = createTouchControls($("#touch-controls"), $("#court"), clearInputs);
+function keyboardMove(side) {
+  const [left, right] = codes[side];
+  return Number(held.has(right)) - Number(held.has(left));
+}
+const touch = createTouchControls(touchRoot, $("#court"), keyboardMove);
 function clearInputs() {
   clock.held.clear();
   clock.pressed.clear();
@@ -129,8 +136,8 @@ function updateLesson() {
     $("#lesson-copy").hidden = token === "success";
     if (isTouch) {
       $("#lesson-copy").textContent = opening.missed
-        ? "Nudge right, then center the stick under the ring."
-        : "Press anywhere on the court and drag right to the ring.";
+        ? "Drag right, then let go when you reach the ring."
+        : "Touch the court and drag right to the ring.";
     } else {
       $("#lesson-copy").textContent = opening.missed
         ? controlCopy("Tap D briefly, then stop inside the ring.")
@@ -161,18 +168,18 @@ function updateLesson() {
   if (isTouch && !success) {
     const direction = tutorial.diveDirection > 0 ? "right" : "left";
     const instructions = {
-      2: "Press the court and push up to meet the high feed.",
-      3: "Wait for Now, then drag right and release.",
-      4: "Wait for Now, then drag left and release.",
+      2: "Touch the court and drag up to meet the high feed.",
+      3: "Drag down-right when the ring turns green.",
+      4: "Drag down-left when the ring turns green.",
       5: "Tap the " + power + " when the ring turns green.",
       6: "Tap the " + power + " as the ring turns green, before contact.",
     };
     if (state !== "retry") {
-      heading = { 2: "Push up to jump", 3: "Release to dive right", 4: "Release to dive left", 5: "Tap Power", 6: "Power before contact" }[index];
+      heading = { 2: "Drag up to jump", 3: "Dive right", 4: "Dive left", 5: "Tap Power", 6: "Power before contact" }[index];
       instruction = instructions[index];
     } else {
-      instruction = index === 2 ? "Push up as the ball drops toward the ring."
-        : tutorial.diveDirection ? "Wait for Now. Drag " + direction + " briefly, then release."
+      instruction = index === 2 ? "Drag up as the ball drops toward the ring."
+        : tutorial.diveDirection ? "Drag down-" + direction + " when the ring turns green."
         : "Wait for the green ring, then tap Power.";
     }
   }
@@ -538,11 +545,11 @@ function rallyResults() {
   action("Home", () => { start("demo"); $("#solo").focus(); }, "secondary");
 }
 
-function controls() {
+function controls(local = g.mode === "local") {
   if (supportsTouch()) {
     const instructions = document.createElement("p");
     instructions.className = "touch-help";
-    instructions.textContent = g.mode === "local" ? "Each player starts on their half of the court. " + touchHelp : touchHelp;
+    instructions.textContent = local ? "Start on your half. Use the Power button marked P1 or P2. " + touchHelp : touchHelp;
     options.append(instructions);
   }
   const reference = document.createElement("div");
@@ -1306,7 +1313,7 @@ function showPanel(name, returnFocus) {
   else if (name === "shop") shopPanel(options, draw, 0, homeWallet.update);
   else if (name === "pause") pausePanel();
   else if (name === "local-controls") {
-    controls();
+    controls(true);
     action("Choose court", () => {
       save("local-keyboard-guide", "seen");
       chooseLocalCourt();
@@ -1450,8 +1457,19 @@ function syncTouchSurface() {
   document.body.classList.toggle("touch-device", touchDevicePresent);
   touch.show(visible, visible && !rallyCountdown);
 }
+function updateTouchViewport() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const {offsetLeft, offsetTop, width, height} = viewport;
+  const style = document.documentElement.style;
+  style.setProperty("--view-t", offsetTop + "px");
+  style.setProperty("--view-l", offsetLeft + "px");
+  style.setProperty("--view-r", Math.max(0, innerWidth - width - offsetLeft) + "px");
+  style.setProperty("--view-b", Math.max(0, innerHeight - height - offsetTop) + "px");
+}
 function resizeTouchSurface() {
   if (!supportsTouch() && !document.body.classList.contains("touch-device")) return;
+  updateTouchViewport();
   clearInputs();
   syncTouchSurface();
   if (!home.hidden || g.phase === "finished") return;
@@ -1461,9 +1479,11 @@ function resizeTouchSurface() {
 }
 window.addEventListener("resize", resizeTouchSurface);
 window.visualViewport?.addEventListener("resize", resizeTouchSurface);
+window.visualViewport?.addEventListener("scroll", resizeTouchSurface);
 touchDevice.addEventListener("change", resizeTouchSurface);
 screen.orientation?.addEventListener("change", resizeTouchSurface);
 
+if (supportsTouch()) updateTouchViewport();
 start(previewId !== null || read("tutorial") === "seen" ? "demo" : "first");
 window.addEventListener("blur", pause);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) pause(); });
@@ -1530,14 +1550,13 @@ function simulate() {
     }
     return;
   }
-  const input = codes.map(([l,r,j,d,p],i) => {
+  const input = codes.map(([, , j, d, p], i) => {
     if (bots[i]) return bots[i](g);
     const gesture = touch.read(i);
     return {
-      move: gesture.move || Number(held.has(r)) - Number(held.has(l)),
+      move: gesture.move || keyboardMove(i),
       jump: gesture.jump || pressed.has(j),
-      jumpHeld: gesture.jumpHeld,
-      dive: Boolean(gesture.diveDirection) || pressed.has(d),
+      dive: gesture.dive || pressed.has(d),
       diveDirection: gesture.diveDirection,
       power: gesture.power || pressed.has(p),
     };

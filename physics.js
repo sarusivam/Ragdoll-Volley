@@ -436,8 +436,7 @@ export class Game {
       p.dive = Math.max(0, p.dive - T.dt);
       const landed = p.parts.some((b) => b.bounds.max.y >= T.floor - 2);
       p.ground = landed ? T.groundGraceMs : Math.max(0, p.ground - T.dt);
-      const repeatJump = a.jumpHeld && landed && v.y >= 0;
-      if ((a.jump || repeatJump) && (p.ground > 0 || p.airJump)) {
+      if (a.jump && (p.ground > 0 || p.airJump)) {
         if (!p.ground) {
           p.airJump = false;
           p.usedJump = this.engine.timing.timestamp;
@@ -451,7 +450,7 @@ export class Game {
       }
       if (a.dive && !p.dive) {
         p.dive = T.diveMs;
-        p.facing = a.diveDirection || a.move || p.dir;
+        p.facing = (a.diveDirection ?? a.move) || p.dir;
         for (const part of p.parts)
           Body.setVelocity(part, {
             x: p.facing * T.dive,

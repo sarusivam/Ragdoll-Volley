@@ -75,7 +75,7 @@ test("the playable opening retries and advances only after a resolved real retur
   assert.equal(lesson.index, 2);
 });
 
-test("touch tutorial accepts a dive release with no held movement in both directions", () => {
+test("touch tutorial accepts a queued directional dive after the pad is released", () => {
   const game = new Game(undefined, "tutorial");
   const lesson = new Tutorial(game, true, true);
   for (let i = 0; i < 300 && lesson.opening; i++)
