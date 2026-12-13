@@ -1,12 +1,16 @@
 import { T } from "./physics.js";
 const W = 1200,
   H = 480;
+const sideMargin = 720;
+const sceneryWidth = W + 2 * sideMargin;
+const sceneryScale = 1.5;
 export function renderer(canvas, court = "beach") {
   const bg = document.createElement("canvas");
-  bg.width = W * 2;
-  bg.height = H * 2;
+  bg.width = sceneryWidth * sceneryScale;
+  bg.height = H * sceneryScale;
   let c = bg.getContext("2d");
-  c.scale(2, 2);
+  c.scale(sceneryScale, sceneryScale);
+  c.translate(sideMargin, 0);
   let paths;
   const path = (d, color, stroke, width = 1) => {
     let p = paths?.get(d);
@@ -28,6 +32,11 @@ export function renderer(canvas, court = "beach") {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
   };
+  const horizonBand = (y, height, color) => rect(-sideMargin, y, sceneryWidth, height, color);
+  const terrain = (left, contour, right, bottom, color) => {
+    path(`M${-sideMargin} ${left + 12}Q-260 ${left + 12} 0 ${left}${contour}
+      Q${W + 240} ${right + 14} ${W + sideMargin} ${right + 8}V${bottom}H${-sideMargin}Z`, color);
+  };
   const oval = (x, y, rx, ry, color) => {
     c.beginPath();
     c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
@@ -41,7 +50,7 @@ export function renderer(canvas, court = "beach") {
   const sky = c.createLinearGradient(0, 0, 0, 262);
   sky.addColorStop(0, "#75d8ec");
   sky.addColorStop(1, "#fff1c5");
-  rect(0, 0, W, H, sky);
+  horizonBand(0, H, sky);
   oval(930, 89, 62, 62, "#f9e7a2");
   oval(930, 89, 51, 51, "#fff1b8");
   const cloud = (x, y, s) => {
@@ -58,35 +67,38 @@ export function renderer(canvas, court = "beach") {
   cloud(525, 49, 0.58);
   cloud(995, 142, 0.81);
   cloud(629, 155, 0.44);
+  terrain(224, "Q67 205 126 215Q196 182 235 190Q285 167 327 192Q379 204 412 220Q475 218 489 227H1200", 227, 232, "#9ac6ab");
   path(
-    "M0 224 Q67 205 126 215 Q196 182 235 190 Q285 167 327 192 Q379 204 412 220 Q475 218 489 227Z",
-    "#9ac6ab",
-  );
-  path(
-    "M797 223 Q857 211 894 214 Q935 186 962 199 Q999 165 1028 177 Q1071 188 1096 204 Q1157 193 1200 203 L1200 232Z",
+    `M797 223Q857 211 894 214Q935 186 962 199Q999 165 1028 177Q1071 188 1096 204Q1157 193 1200 203Q1430 173 ${W + sideMargin} 215V232H797Z`,
     "#accbb0",
   );
-  rect(0, 225, W, 91, "#32b7c2");
-  rect(0, 226, W, 4, "#a3dacb");
+  horizonBand(225, 91, "#32b7c2");
+  horizonBand(226, 4, "#a3dacb");
   for (let i = 0; i < 130; i++) {
     const x = rnd() * W,
       y = 231 + rnd() * 76;
     path("M" + x + " " + y + "q15 -2 34 0q-18 2 -34 0", "#b7e1cf");
   }
-  path(
-    "M0 286 Q148 300 266 291 T556 294 T846 291 T1200 285 V480 H0Z",
-    "#fbefd0",
-  );
-  path(
-    "M0 298 Q150 309 284 301 T575 305 T850 300 T1200 297 V480 H0Z",
-    "#edd29c",
-  );
-  path("M0 357 Q280 329 550 346 T1200 332 V480 H0Z", "#f3dbaa");
+  terrain(286, "Q148 300 266 291T556 294T846 291T1200 285", 285, H, "#fbefd0");
+  terrain(298, "Q150 309 284 301T575 305T850 300T1200 297", 297, H, "#edd29c");
+  terrain(357, "Q280 329 550 346T1200 332", 332, H, "#f3dbaa");
   for (let i = 0; i < 1500; i++) {
     const x = rnd() * W,
       y = 310 + rnd() * 170;
     oval(x, y, 1 + rnd() * 1.4, 0.7, "#d9bc88");
   }
+  const sandSeed = seed;
+  for (const edge of [-sideMargin, W]) {
+    for (let i = 0; i < 48; i++) {
+      const x = edge + rnd() * (sideMargin - 34);
+      const y = 232 + rnd() * 50;
+      path(`M${x} ${y}q15 -2 34 0q-18 2 -34 0`, "#b7e1cf");
+    }
+    for (let i = 0; i < 760; i++) {
+      oval(edge + 3 + rnd() * (sideMargin - 6), 310 + rnd() * 170, 1 + rnd() * 1.4, 0.7, "#d9bc88");
+    }
+  }
+  seed = sandSeed;
   function palm(x, y, s, flip) {
     c.save();
     c.translate(x, y);
@@ -151,9 +163,9 @@ export function renderer(canvas, court = "beach") {
     const sky = c.createLinearGradient(0, 0, 0, 340);
     sky.addColorStop(0, "#294b60");
     sky.addColorStop(1, "#779e98");
-    rect(0, 0, W, H, sky);
-    path("M0 154Q102 100 222 178T427 167Q564 85 693 160T941 146Q1100 92 1200 151V315H0Z", "#426b6c");
-    path("M0 202Q120 129 240 206T463 208T752 196T1010 196Q1110 137 1200 185V327H0Z", "#315b59");
+    horizonBand(0, H, sky);
+    terrain(154, "Q102 100 222 178T427 167Q564 85 693 160T941 146Q1100 92 1200 151", 151, 315, "#426b6c");
+    terrain(202, "Q120 129 240 206T463 208T752 196T1010 196Q1110 137 1200 185", 185, 327, "#315b59");
     function rainforestTree(x, ground, scale, distant) {
       c.save();
       c.translate(x, ground);
@@ -183,6 +195,11 @@ export function renderer(canvas, court = "beach") {
     for (let i = 0; i < 13; i++) {
       rainforestTree(i * 99 + rnd() * 29 - 22, 307, .47 + rnd() * .39, true);
     }
+    const forestSeed = seed;
+    for (const edge of [-sideMargin, W]) {
+      for (let i = 0; i < 8; i++) rainforestTree(edge + i * 99 + rnd() * 29 - 12, 307, .47 + rnd() * .39, true);
+    }
+    seed = forestSeed;
     for (const [x, y, scale] of [[35,319,1.26],[164,308,.8],[273,300,.64],[926,302,.67],[1038,307,.9],[1173,320,1.25]]) {
       rainforestTree(x, y, scale, false);
     }
@@ -196,10 +213,10 @@ export function renderer(canvas, court = "beach") {
           i % 3 ? "#365d4a" : "#527653");
       }
     }
-    rect(0, 303, W, 177, "#557b75");
-    rect(0, 345, W, T.floor - 345, "#758f82");
+    horizonBand(303, 177, "#557b75");
+    horizonBand(345, T.floor - 345, "#758f82");
     path(`M0 348H1200M0 ${T.floor}H1200M0 348V${T.floor}M1200 348V${T.floor}`, null, "#dce7cb", 2);
-    rect(0, T.floor + 2, W, 56, "#48665d");
+    horizonBand(T.floor + 2, 56, "#48665d");
     for (let i=0;i<65;i++) {
       const x=rnd()*W, y=309+rnd()*161;
       oval(x,y,5+rnd()*23,1+rnd(),"#b5d2c843");
@@ -208,10 +225,11 @@ export function renderer(canvas, court = "beach") {
     const dusk = c.createLinearGradient(0, 0, 0, 330);
     dusk.addColorStop(0, "#111931");
     dusk.addColorStop(1, "#62466a");
-    rect(0, 0, W, H, dusk);
+    horizonBand(0, H, dusk);
     for (let i = 0; i < 40; i++) oval(rnd()*W, rnd()*170, 1.3, 1.3, "#aaaed2");
-    for (let i = 0; i < 24; i++) {
-      const x = i * 52 - 10, top = 115 + rnd() * 166;
+    for (let i = 0; i < 52; i++) {
+      const column = i < 38 ? i : i - 52;
+      const x = column * 52 - 10, top = 115 + rnd() * 166;
       rect(x, top, 46, 328-top, i%2 ? "#182743" : "#253552");
       rect(x+6, top-8, 27, 8, "#26334e");
       for (let y = top + 12; y < 316; y += 18)
@@ -223,18 +241,18 @@ export function renderer(canvas, court = "beach") {
       rect(x-27, 101, 54, 17, "#aab6ca");
       for(let i=0;i<4;i++) rect(x-22+i*12,104,9,9,"#fff1c1");
     }
-    rect(0, 302, W, 34, "#32455e");
-    for(let x=0;x<W;x+=36) rect(x, 282, 3, 31, "#8294b0");
-    rect(0, 286, W, 3, "#8294b0");
-    rect(0, 325, W, 155, "#3c5774");
-    rect(0, 350, W, T.floor - 350, "#466e82");
+    horizonBand(302, 34, "#32455e");
+    for(let x=-sideMargin;x<W+sideMargin;x+=36) rect(x, 282, 3, 31, "#8294b0");
+    horizonBand(286, 3, "#8294b0");
+    horizonBand(325, 155, "#3c5774");
+    horizonBand(350, T.floor - 350, "#466e82");
     path(`M0 350H1200M0 ${T.floor}H1200M0 350V${T.floor}M1200 350V${T.floor}`, null, "#e1f4ef", 2);
-    rect(0, T.floor + 2, W, 56, "#33415c");
-    rect(0, 439, W, 9, "#33415c");
+    horizonBand(T.floor + 2, 56, "#33415c");
+    horizonBand(439, 9, "#33415c");
   } else if (court === "moon") {
     const dusk = c.createLinearGradient(0, 0, 0, 330);
     dusk.addColorStop(0, "#131b38"); dusk.addColorStop(1, "#525080");
-    rect(0,0,W,H,dusk);
+    horizonBand(0, H, dusk);
     for (let i=0;i<175;i++) {
       const r=.45+rnd()*1.05;
       oval(rnd()*W,rnd()*269,r,r,"#e0dff0");
@@ -248,9 +266,9 @@ export function renderer(canvas, court = "beach") {
     path("M-53 -10q30 -15 55 -7t51 -5 M-46 19q26 -12 48 -8t42 -7",null,"#c8dce0",3);
     path("M9 -52Q44 -10 7 51Q74 47 60 -38Z","#27365d66");
     c.restore();
-    path("M0 269l98 -35 73 19 90 -48 68 33 95 -18 92 34 113 -51 83 43 91 -20 101 27 99 -46 117 48 80 -29v100H0Z","#62637e");
-    path("M0 286Q150 227 321 273T663 268T979 255T1200 265V480H0Z","#9592a1");
-    path("M0 334Q251 265 510 308T916 301T1200 293V480H0Z","#b9b4bc");
+    terrain(269, "l98 -35 73 19 90 -48 68 33 95 -18 92 34 113 -51 83 43 91 -20 101 27 99 -46 117 48 80 -29H1200", 226, 380, "#62637e");
+    terrain(286, "Q150 227 321 273T663 268T979 255T1200 265", 265, H, "#9592a1");
+    terrain(334, "Q251 265 510 308T916 301T1200 293", 293, H, "#b9b4bc");
     for(let i=0;i<68;i++){
       const x=rnd()*W,y=289+rnd()*190,r=2+rnd()*(y-250)*.12;
       oval(x,y+1,r,r*.21,"#d5cfd0"); oval(x,y,r,r*.2,"#95939f");
@@ -262,28 +280,46 @@ export function renderer(canvas, court = "beach") {
     path("M-16 -17l6 -8H9l7 8v10h-32Z","#d4b57d","#696774",1.5);
     rect(-7,-22,12,7,"#596e86"); path("M9 -24l4 -13m-4 2l8 -2",null,"#bdbbc9",2);
     c.restore();
+    for (const edge of [-sideMargin, W]) {
+      for (let i = 0; i < 90; i++) {
+        const r = .45 + rnd() * 1.05;
+        oval(edge + rnd() * sideMargin, rnd() * 235, r, r, "#e0dff0");
+      }
+      for (let i = 0; i < 36; i++) {
+        const x = edge + rnd() * sideMargin, y = 349 + rnd() * 130, r = 3 + rnd() * 12;
+        oval(x, y + 1, r, r * .21, "#d5cfd0");
+        oval(x, y, r, r * .2, "#95939f");
+      }
+    }
   } else {
     const sunset=c.createLinearGradient(0,0,0,315);
     sunset.addColorStop(0,"#736aa4"); sunset.addColorStop(.65,"#ff9379"); sunset.addColorStop(1,"#f1cfac");
-    rect(0,0,W,H,sunset); oval(275,146,35,35,"#ffe3ae");
+    horizonBand(0, H, sunset); oval(275,146,35,35,"#ffe3ae");
     for(const [baseline,fill,min,max] of [[272,"#ab98a4",23,87],[306,"#807e94",31,127],[333,"#555f77",43,130]]){
-      for(let x=-15;x<W;){
-        const width=24+rnd()*43,height=min+rnd()*(max-min),y=baseline-height;
-        rect(x,y,width,height,fill);
-        if(rnd()<.45) {rect(x+width*.27,y-7,width*.46,7,fill);rect(x+width*.52,y-14,1,8,fill);}
-        if(baseline>272) for(let wy=y+8;wy<baseline-4;wy+=10)
-          for(let wx=x+5;wx<x+width-4;wx+=9) if(rnd()<.28) rect(wx,wy,4,2.7,"#f5d2a485");
-        x+=width+3+rnd()*7;
-      }
+      const drawBuildings = (start, end) => {
+        for(let x=start;x<end;){
+          const width=24+rnd()*43,height=min+rnd()*(max-min),y=baseline-height;
+          rect(x,y,width,height,fill);
+          if(rnd()<.45) {rect(x+width*.27,y-7,width*.46,7,fill);rect(x+width*.52,y-14,1,8,fill);}
+          if(baseline>272) for(let wy=y+8;wy<baseline-4;wy+=10)
+            for(let wx=x+5;wx<x+width-4;wx+=9) if(rnd()<.28) rect(wx,wy,4,2.7,"#f5d2a485");
+          x+=width+3+rnd()*7;
+        }
+      };
+      drawBuildings(-15, W);
+      const skylineSeed = seed;
+      drawBuildings(-sideMargin - 15, -60);
+      drawBuildings(W + 14, W + sideMargin);
+      seed = skylineSeed;
     }
-    rect(0,318,W,162,"#6f7c89");
-    path("M0 326H1200V480H0Z","#839299");
+    horizonBand(318, 162, "#6f7c89");
+    horizonBand(326, H - 326, "#839299");
     // Roof coping and wire fence silhouette against the skyline.
-    for(let x=0;x<=W;x+=76)rect(x,278,3,43,"#526374");
-    for(let x=-42;x<W;x+=15){
+    for(let x=-Math.ceil(sideMargin/76)*76;x<=W+sideMargin;x+=76)rect(x,278,3,43,"#526374");
+    for(let x=-sideMargin-42;x<W+sideMargin;x+=15){
       path(`M${x} 279l41 39m-41 0l41 -39`,null,"#65738180",.9);
     }
-    rect(0,277,W,3,"#586779");rect(0,317,W,6,"#b0aba7");
+    horizonBand(277, 3, "#586779");horizonBand(317, 6, "#b0aba7");
     path("M0 433L110 372H1090L1200 433Z","#678a8f");
     for(let i=0;i<370;i++)oval(rnd()*W,332+rnd()*148,1.2,.6,"#71858d");
   }
@@ -774,19 +810,19 @@ export function renderer(canvas, court = "beach") {
     const top = h - H * zoom;
     c.setTransform(1, 0, 0, 1, 0, 0);
     rect(0, 0, w, h, { beach: "#75d8ec", moon: "#131b38", city: "#736aa4", roof: "#111931", rain: "#294b60" }[court]);
-    if (left > 0 && (court === "rain" || court === "roof")) {
-      for (const seam of [left, w]) {
-        c.save();
-        c.translate(seam, top);
-        c.scale(-1, 1);
-        c.drawImage(bg, 0, 0, bg.width, 600, 0, 0, left, 300 * zoom);
-        c.restore();
-      }
-      rect(0, top + 300 * zoom, w, 180 * zoom, court === "rain" ? "#557b75" : "#3c5774");
-    } else if (left > 0) c.drawImage(bg, 0, top, w, H * zoom);
     c.setTransform(zoom, 0, 0, zoom, left, top);
     if (shake) c.translate(Math.sin(now*.1)*3, Math.cos(now*.15)*2);
-    c.drawImage(bg, 0, 0, W, H);
+    const visibleMargin = left / zoom + 4;
+    // Beyond the painted panorama, continue only its outermost sky and ground colors.
+    if (visibleMargin > sideMargin) {
+      const extra = visibleMargin - sideMargin;
+      c.drawImage(bg, 0, 0, 1, bg.height, -visibleMargin, 0, extra + 1, H);
+      c.drawImage(bg, bg.width - 1, 0, 1, bg.height, W + sideMargin - 1, 0, extra + 1, H);
+    }
+    if (shake) {
+      c.drawImage(bg, 0, bg.height - 1, bg.width, 1, -sideMargin, H - 1, sceneryWidth, 5);
+    }
+    c.drawImage(bg, -sideMargin, 0, sceneryWidth, H);
     if (!reduced && court === "rain") {
       c.strokeStyle = "#d4f7ff46";
       c.lineWidth = 1.2;
@@ -1101,7 +1137,7 @@ export function renderer(canvas, court = "beach") {
     c = target.getContext("2d");
     c.save();
     c.scale(target.width / W, target.height / H);
-    c.drawImage(bg, 0, 0, W, H);
+    c.drawImage(bg, sideMargin * sceneryScale, 0, W * sceneryScale, bg.height, 0, 0, W, H);
     drawNet();
     c.restore();
     c = previous;
