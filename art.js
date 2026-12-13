@@ -629,40 +629,43 @@ export function renderer(canvas, court = "beach") {
     const behind = hitX - direction * offset;
     const alongside = behind < 63 || behind > width - 63 ? hitX + direction * offset : behind;
     const x = limit(alongside, 63, width - 63);
-    const y = limit(hitY - 25, safeTop / scale + 23, height - 66);
+    const y = limit(hitY - 25, safeTop / scale + 23, height - 51);
     const entry = reduced ? 1 : Math.min(1, age / 58);
-    const fade = reduced ? 1 : Math.min(1, (420 - age) / 92);
+    const fade = reduced ? 1 : Math.min(1, (420 - age) / 115);
     const color = team[hit.side];
 
     c.save();
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.translate(x - (power ? direction * 10 : 0) * (1 - entry), y + (power ? 0 : 8) * (1 - entry));
-    if (power && !reduced) c.rotate(-direction * .11);
+    if (power) c.rotate(-direction * .11);
     c.scale(.88 + .12 * entry, .88 + .12 * entry);
     c.globalAlpha = fade;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineJoin = "round";
     c.strokeStyle = ink;
-    if (hit.type === "perfect") {
-      path("M-61 0L-49 -16 44 -16 61 0 49 16 -44 16Z", "#ffdb65", ink, 2.6);
-      path("M-51 0l4 -5 4 5 -4 5ZM43 0l4 -5 4 5 -4 5Z", cream, ink, 1);
-      c.font = "italic 950 20px system-ui";
-      c.fillStyle = ink;
-      c.fillText("PERFECT", 0, 0);
-    } else if (power) {
+    if (power) {
       path("M-55 8L54 4 35 14 -52 17 -43 14 -58 14Z", color, ink, 2.4);
       c.font = "italic 1000 29px system-ui";
       c.fillStyle = cream;
       c.lineWidth = 4;
       c.strokeText("POWER", 0, -4);
       c.fillText("POWER", 0, -4);
+      if (hit.type === "perfect") {
+        c.font = "900 10px system-ui";
+        c.lineWidth = 2.7;
+        c.fillStyle = "#ffdc63";
+        const detail = "PERFECT";
+        c.strokeText(detail, 0, 23);
+        c.fillText(detail, 0, 23);
+      }
     } else {
-      path("M-35 -9Q-35 -14 -27 -14H29Q36 -14 36 -7V5Q36 13 28 13H-27Q-35 13 -35 5ZM-27 19Q1 28 29 17", "#14574e", ink, 2);
-      c.font = "italic 950 21px system-ui";
+      path("M-34 11Q-3 25 33 11Q16 23 -1 23Q-20 22 -34 11Z", color, ink, 2);
+      c.font = "1000 27px system-ui";
       c.fillStyle = cream;
       c.lineWidth = 4;
-      c.fillText("SAVE", 0, -1);
+      c.strokeText("SAVE", 0, -3);
+      c.fillText("SAVE", 0, -3);
     }
     c.restore();
   }
