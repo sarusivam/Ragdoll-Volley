@@ -128,20 +128,3 @@ test("the displayed jersey price is the one-time debit for that design", () => {
   assert.equal(store.data.wallet.coins, 1);
   assert.deepEqual(openCareer(() => storageInstance).data.wallet.kits, [kit.id]);
 });
-
-test("ball skins debit once, equip without charging again, and survive a save reload", async () => {
-  const { selectBall, parseRewards } = await import("../progression.js");
-  const { equippedBall } = await import("../ball-skins.js");
-  const career = { wallet: { coins: 130, kits: ["orchid"] } };
-  const purchase = selectBall(career, "moon");
-  assert.equal(purchase.amount, 125);
-  assert.equal(purchase.next.wallet.coins, 5);
-  assert.deepEqual(purchase.next.wallet.kits, ["orchid"]);
-  const loaded = parseRewards(JSON.parse(JSON.stringify(purchase.next.wallet)), []);
-  assert.equal(equippedBall(loaded).id, "moon");
-  assert.equal(selectBall(purchase.next, "moon").status, "equipped");
-  assert.equal(selectBall(purchase.next, "football").status, "unaffordable");
-  const starter = selectBall(purchase.next, "sunset").next;
-  assert.equal(selectBall(starter, "moon").next.wallet.coins, 5);
-  assert.equal(equippedBall(parseRewards({ ball: "moon" }, [])).id, "sunset");
-});

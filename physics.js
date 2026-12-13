@@ -98,8 +98,6 @@ function athlete(world, i) {
     cool: 0,
     ground: 0,
     facing: dir,
-    stride: 0,
-    runBlend: 0,
   };
 }
 function resizeAthlete(player, size) {
@@ -422,19 +420,6 @@ export class Game {
         return;
       }
     }
-    // Snapshot the previous simulation pose for drawing between fixed steps.
-    for (const p of this.players) {
-      p.previousPose ??= p.parts.map(() => ({}));
-      p.previousSize = p.size;
-      p.previousStride = p.stride;
-      p.previousRunBlend = p.runBlend;
-      for (const [i, part] of p.parts.entries()) {
-        const previous = p.previousPose[i];
-        previous.x = part.position.x;
-        previous.y = part.position.y;
-        previous.angle = part.angle;
-      }
-    }
     this.players.forEach((p, i) => {
       if (celebrating && i !== this.server) return;
       const a = celebrating ? { move: 0 } : input[i],
@@ -448,15 +433,9 @@ export class Game {
       }
       p.cool = Math.max(0, p.cool - T.dt);
       p.charge = Math.max(0, p.charge - T.dt);
-      if (p.dive > 0 && p.dive <= T.dt) p.recoveredAt = this.engine.timing.timestamp;
       p.dive = Math.max(0, p.dive - T.dt);
       const landed = p.parts.some((b) => b.bounds.max.y >= T.floor - 2);
       p.ground = landed ? T.groundGraceMs : Math.max(0, p.ground - T.dt);
-      if (landed && !p.wasGrounded && p.jumpedAt !== undefined && v.y >= 0) {
-        p.landedAt = this.engine.timing.timestamp;
-        p.jumpedAt = undefined;
-      }
-      p.wasGrounded = landed;
       const repeatJump = a.jumpHeld && landed && v.y >= 0;
       if ((a.jump || repeatJump) && (p.ground > 0 || p.airJump)) {
         if (!p.ground) {
@@ -465,7 +444,6 @@ export class Game {
           this.onSound("expire");
         }
         p.dive = p.ground = 0;
-        p.jumpedAt = this.engine.timing.timestamp;
         const spring = this.phase === "live" && this.modifier === 1 && !this.springUsed[i];
         if (spring) this.springUsed[i] = true;
         for (const part of p.parts)
@@ -571,13 +549,6 @@ export class Game {
     }
     const from = this.ball.position.x;
     Engine.update(this.engine, T.dt);
-    for (const p of this.players) {
-      const moved = p.torso.position.x - p.previousPose[0].x;
-      const running = !celebrating && p.wasGrounded && !p.dive && p.jumpedAt === undefined;
-      if (running && p.size === p.previousSize) p.stride += moved * .072;
-      const runAmount = running ? Math.min(1, Math.abs(p.torso.velocity.x) / T.move) : 0;
-      p.runBlend += (runAmount - p.runBlend) * .16;
-    }
     if (this.phase === "live") {
       this.crossing(from, this.ball.position.x);
       // A drive sent back into our half by the net cannot earn credit on a later rebound.

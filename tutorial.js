@@ -20,11 +20,10 @@ export const lessons = [
 
 // Each exercise runs the same player controls and collision solver as a match.
 export class Tutorial {
-  constructor(game, openWithReturn = false, touch = false, offerMatch = false) {
+  constructor(game, openWithReturn = false, touch = false) {
     this.game = game;
     this.touch = touch;
     this.index = 0;
-    this.offerMatch = offerMatch;
     this.opening = openWithReturn ? new FirstReturn(game) : null;
     this.openingHold = 0;
     if (this.opening) this.state = "ready";
@@ -61,8 +60,9 @@ export class Tutorial {
       this.opening.step(input);
       if (this.opening.state === "done") this.openingHold += T.dt;
       if (this.openingHold >= 480) {
-        if (this.offerMatch) this.state = "choice";
-        else this.continueLessons();
+        this.opening = null;
+        this.index = 2;
+        this.prepare();
       }
       return;
     }
@@ -155,12 +155,6 @@ export class Tutorial {
       this.elapsed = 0;
     }
   }
-  continueLessons() {
-    this.offerMatch = false;
-    this.opening = null;
-    this.index = 2;
-    this.prepare();
-  }
 }
 
 // A first visit needs only one real return. The full course stays independent.
@@ -181,10 +175,7 @@ export class FirstReturn {
     this.state = "ready";
   }
   step(input) {
-    if (this.state === "done") {
-      if (this.game.phase === "live") this.game.step([{ move: 0 }]);
-      return;
-    }
+    if (this.state === "done") return;
     this.elapsed += T.dt;
     if (this.state === "ready" && this.elapsed > 260) {
       Body.setStatic(this.game.ball, false);

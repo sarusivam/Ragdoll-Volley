@@ -1,5 +1,4 @@
 import { purchasableKits, rewardKit } from "./jerseys.js";
-import { ballSkins, equippedBall } from "./ball-skins.js";
 export { rewardKit } from "./jerseys.js";
 
 export const rewards = Object.freeze({ match: 10, win: 5, daily: 15, achievement: 10 });
@@ -40,22 +39,7 @@ export function parseRewards(value, unlocked) {
         challengeFor(id)?.target === clean.daily[id] && Object.hasOwn(clean.daily, id))))];
   }
   if (Array.isArray(value.kits)) clean.kits = purchasableKits.filter(kit => value.kits.includes(kit.id)).map(kit => kit.id);
-  if (Array.isArray(value.balls)) clean.balls = ballSkins.filter(ball => ball.price && value.balls.includes(ball.id)).map(ball => ball.id);
-  if (typeof value.ball === "string") clean.ball = equippedBall({ ...clean, ball: value.ball }).id;
   return clean;
-}
-
-export function selectBall(career, id) {
-  const ball = ballSkins.find(item => item.id === id);
-  if (!ball) return { status: "unavailable" };
-  const wallet = career.wallet;
-  if (equippedBall(wallet) === ball) return { status: "equipped" };
-  const balls = wallet.balls ?? [];
-  const amount = balls.includes(id) ? 0 : ball.price;
-  if (wallet.coins < amount) return { status: "unaffordable" };
-  return { amount, next: { ...career, wallet: {
-    ...wallet, coins: wallet.coins - amount, balls: amount ? [...balls, id] : balls, ball: id,
-  } } };
 }
 
 export function earnMatch(wallet, result, now) {

@@ -1,4 +1,3 @@
-import { paintBall } from "./ball-skins.js";
 import { T } from "./physics.js";
 const W = 1200,
   H = 480;
@@ -6,7 +5,6 @@ export function renderer(canvas, court = "beach") {
   const bg = document.createElement("canvas");
   bg.width = W * 2;
   bg.height = H * 2;
-  let moonEdges;
   let c = bg.getContext("2d");
   c.scale(2, 2);
   let paths;
@@ -239,7 +237,7 @@ export function renderer(canvas, court = "beach") {
     rect(0,0,W,H,dusk);
     for (let i=0;i<175;i++) {
       const r=.45+rnd()*1.05;
-      oval(3 + rnd() * (W - 6), rnd()*269, r, r, "#e0dff0");
+      oval(rnd()*W,rnd()*269,r,r,"#e0dff0");
     }
     c.save();
     c.translate(935,94);
@@ -253,13 +251,6 @@ export function renderer(canvas, court = "beach") {
     path("M0 269l98 -35 73 19 90 -48 68 33 95 -18 92 34 113 -51 83 43 91 -20 101 27 99 -46 117 48 80 -29v100H0Z","#62637e");
     path("M0 286Q150 227 321 273T663 268T979 255T1200 265V480H0Z","#9592a1");
     path("M0 334Q251 265 510 308T916 301T1200 293V480H0Z","#b9b4bc");
-    // Extend the edge colors during zoom-out before adding craters or court lines.
-    moonEdges = document.createElement("canvas");
-    moonEdges.width = 2;
-    moonEdges.height = bg.height;
-    const edges = moonEdges.getContext("2d");
-    edges.drawImage(bg, 0, 0, 1, bg.height, 0, 0, 1, bg.height);
-    edges.drawImage(bg, bg.width - 1, 0, 1, bg.height, 1, 0, 1, bg.height);
     for(let i=0;i<68;i++){
       const x=rnd()*W,y=289+rnd()*190,r=2+rnd()*(y-250)*.12;
       oval(x,y+1,r,r*.21,"#d5cfd0"); oval(x,y,r,r*.2,"#95939f");
@@ -367,7 +358,7 @@ export function renderer(canvas, court = "beach") {
         rect(-14,-10,28,4,ink); rect(-14,1,28,4,ink); break;
     }
   }
-  function person(p, shadow = true, showCharge = true, pose = [], blend = 1, reach = 0) {
+  function person(p, shadow = true, showCharge = true) {
     const warm = !p.i,
       shirt = p.kit?.shirt ?? (warm ? "#ec7650" : "#369e9c"),
       shorts = p.kit?.shorts ?? (warm ? "#894b41" : "#265f67"),
@@ -375,20 +366,11 @@ export function renderer(canvas, court = "beach") {
       hair = p.kit?.hair ?? (warm ? "#553d30" : "#3c3831"),
       edge = "#153847",
       d = p.dir;
-    const previous = p.size === p.previousSize ? p.previousPose : null;
-    const body = (b, fn, limb = -1) => {
-      const before = previous?.[limb + 1];
-      const tilt = pose[limb] ?? 0;
+    const body = (b, fn) => {
       c.save();
-      c.translate(mix(before?.x ?? b.position.x, b.position.x, blend),
-        mix(before?.y ?? b.position.y, b.position.y, blend));
-      c.rotate(mix(before?.angle ?? b.angle, b.angle, blend));
+      c.translate(b.position.x, b.position.y);
+      c.rotate(b.angle);
       c.scale(d * p.size, p.size);
-      if (tilt) {
-        c.translate(0, -12);
-        c.rotate(tilt);
-        c.translate(0, 12);
-      }
       fn();
       c.restore();
     };
@@ -401,10 +383,7 @@ export function renderer(canvas, court = "beach") {
       c.lineWidth = 1.7;
       c.stroke();
     };
-    if (shadow) {
-      const x = p.torso.position.x;
-      oval(mix(previous?.[0].x ?? x, x, blend), 424, 32 + 11 * reach, 4, "#19354242");
-    }
+    if (shadow) oval(p.torso.position.x, 424, 32, 4, "#19354242");
     for (const k of [3, 4, 1, 2])
       body(p.limbs[k], () => {
         const leg = k > 2;
@@ -414,7 +393,7 @@ export function renderer(canvas, court = "beach") {
           if (p.kit) rect(-6, -7, 12, 2, p.kit.trim);
           shape(-6, 12, 19, 8, 4, skin);
         } else oval(0, 14, 6, 7, skin);
-      }, k);
+      });
     body(p.torso, () => {
       shape(-15, -22, 30, 44, 7, shirt);
       if (p.kit) jerseyPrint(p.kit);
@@ -447,7 +426,7 @@ export function renderer(canvas, court = "beach") {
       if (p.torso.velocity?.y < -5) oval(6,7,2.4,2.8,edge);
       if (p.torso.velocity && Math.abs(p.torso.velocity.x) > 3) path("M-13 -7l-12 -2 2 4Z",shirt,edge,1);
       if (p.dive) path("M-15 -7l-13 -6 3 6 -3 4Z", shirt, edge, 1.2);
-    }, 0);
+    });
     c.shadowBlur = 0;
   }
   const badges = {
@@ -490,15 +469,14 @@ export function renderer(canvas, court = "beach") {
     c.restore();
   }
   const team = ["#ff792e", "#329dff"];
-  function playerCues(p, y, showSide) {
+  function playerCues(p, y) {
     const effects = [];
     if (p.growthMs > 0) effects.push(["growth", p.growthMs]);
     if (p.airJump) effects.push(["jump"]);
     if (p.speedMs > 0) effects.push(["speed", p.speedMs]);
     if (p.powerBoost) effects.push(["power"]);
 
-    const start = showSide ? 61 : 35;
-    const width = start + effects.length * 43;
+    const width = 35 + effects.length * 43;
     const x = Math.max(p.i ? 610 : 8, Math.min((p.i ? 1192 : 590) - width, p.torso.position.x - width / 2));
     c.save();
     c.translate(x, y - 14);
@@ -509,23 +487,14 @@ export function renderer(canvas, court = "beach") {
     c.lineWidth = 2;
     c.fill();
     c.stroke();
-    rect(3, 6, 2, 17, p.kit?.shirt ?? team[p.i]);
-    path("M15 5Q16 11 20 14Q21 21 14 23Q7 22 8 16Q9 12 12 10Q11 14 14 15Q16 12 15 5Z",
-      p.cool && !p.charge ? "#9aafb7" : cream);
-    rect(23, 7, 6, 15, "#596c79");
+    rect(3, 6, 2, 17, team[p.i]);
+    path("M14 6l-6 9h5l-2 7 9-11h-5l3-5Z", p.cool && !p.charge ? "#a9bdc5" : "#ffdc49");
+    rect(21, 8, 8, 13, "#596c79");
     const ready = Math.max(0, 1 - p.cool / T.cooldown);
-    const level = p.charge ? p.charge / T.powerMs : ready;
-    rect(23, 22 - 15 * level, 6, 15 * level, p.charge ? p.kit?.shirt ?? team[p.i] : cream);
-    if (showSide) {
-      rect(35, 6, 20, 17, p.i ? "#a8def1" : "#ffc47f");
-      c.fillStyle = ink;
-      c.font = "900 12px system-ui";
-      c.textAlign = "center";
-      c.fillText(p.i ? "P2" : "P1", 45, 19);
-    }
+    rect(21, 21 - 13 * ready, 8, 13 * ready, p.charge ? "#ffdc49" : team[p.i]);
 
     effects.forEach(([type, remaining], i) => {
-      const left = start + i * 43;
+      const left = 35 + i * 43;
       rect(left, 5, 1, 19, "#ffffff40");
       badge(type, left + (remaining ? 20 : 14), 12, .42);
       if (remaining) {
@@ -542,61 +511,7 @@ export function renderer(canvas, court = "beach") {
   }
   const isPower = hit => hit?.type === "power" || hit?.type === "perfect";
   const limit = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
-  const mix = (from, to, blend) => from + (to - from) * blend;
-  function ease(value) {
-    const t = limit(value, 0, 1);
-    return t * t * (3 - 2 * t);
-  }
   const ink = "#102b39", cream = "#fff3d6";
-  function drawAthlete(p, now, reduced, active, blend) {
-    const pose = [0, 0, 0, 0, 0];
-    const time = now - (1 - blend) * T.dt;
-    let reach = 0;
-    if (active && !reduced && p.runBlend > .001) {
-      const stride = mix(p.previousStride, p.stride, blend);
-      const swing = Math.sin(stride) * mix(p.previousRunBlend, p.runBlend, blend);
-      pose[1] = -.22 * swing;
-      pose[2] = .19 * swing;
-      pose[3] = .32 * swing;
-      pose[4] = -.29 * swing;
-    }
-    if (active && p.dive) {
-      const remaining = p.dive + (1 - blend) * T.dt;
-      reach = reduced ? 1 : ease((T.diveMs - remaining + T.dt) / 75) * ease(remaining / 115);
-      const direction = p.facing * p.dir;
-      const arms = direction > 0 ? [-.17, -.4] : [.4, .17];
-      pose[0] = .1 * direction * reach;
-      pose[1] += arms[0] * reach;
-      pose[2] += arms[1] * reach;
-      pose[3] += .15 * direction * reach;
-      pose[4] -= .19 * direction * reach;
-      if (p.wasGrounded && reach > .05) {
-        c.save();
-        c.translate(p.torso.position.x, T.floor);
-        c.scale(p.facing, 1);
-        c.globalAlpha *= reach * .8;
-        c.scale(reduced ? 1 : .75 + .35 * reach, 1);
-        path("M-23 -2q-25 3 -38 0m21 -5l-15 1", null, surface.ink, 2);
-        c.restore();
-      }
-    } else if (active && p.wasGrounded && p.jumpedAt === undefined) {
-      const age = time - Math.max(p.landedAt ?? -Infinity, p.recoveredAt ?? -Infinity);
-      if (age >= 0 && age < 190) {
-        const settle = reduced ? .65 : ease(age / 38) * (1 - ease((age - 38) / 152));
-        pose[1] += .12 * settle;
-        pose[2] -= .17 * settle;
-        pose[3] += .24 * settle;
-        pose[4] -= .26 * settle;
-        c.save();
-        c.translate(p.torso.position.x, T.floor);
-        c.scale(reduced ? 1 : 1 + age / 450, 1);
-        c.globalAlpha *= reduced ? .65 : 1 - ease(age / 190);
-        path("M-20 -4l-9 -3m49 3l9 -3", null, surface.light, 2.5);
-        c.restore();
-      }
-    }
-    person(p, true, true, pose, blend, reach);
-  }
 
   function drawPowerFlame(p, hit, now, reduced) {
     const age = now - hit?.time;
@@ -820,7 +735,8 @@ export function renderer(canvas, court = "beach") {
       c.fillStyle = color;
       c.font = "800 18px system-ui";
       c.textAlign = "center";
-      c.fillText(now ? "NOW" : "WAIT", 118, 6);
+      const cue = lesson.touch ? "TAP POWER" : "TAP SPACE";
+      c.fillText(now ? cue : "WAIT", 118, 6);
     }
     if (index < 2 && !ok) {
       c.translate(0,-57 + 5*pulse);
@@ -836,8 +752,7 @@ export function renderer(canvas, court = "beach") {
     }
     c.restore();
   }
-  let lastGame, lastPoseTime, lastBlend;
-  function draw(g, tutorial, scoreboardReveal = 0, blend = 1) {
+  function draw(g, tutorial, scoreboardReveal = 0) {
     const scale = Math.min(2, devicePixelRatio || 1),
       w = Math.round(canvas.clientWidth * scale),
       h = Math.round(canvas.clientHeight * scale);
@@ -848,17 +763,12 @@ export function renderer(canvas, court = "beach") {
     }
     c = canvas.getContext("2d");
     const now = g.engine.timing.timestamp;
-    // Some lessons intentionally skip simulation steps. Hold the latest drawn pose until the next step.
-    if (lastGame === g && lastPoseTime === now) blend = Math.max(blend, lastBlend);
-    lastGame = g;
-    lastPoseTime = now;
-    lastBlend = blend;
     const reduced = g.prefs.motion;
     const shake = !reduced && g.prefs.shake && g.mode !== "demo" && isPower(g.hit) && now-g.hit.time < 105;
     // Reserve the HUD in screen pixels, including at the apex of a long lob.
     const touchLayout = canvas.parentElement.classList.contains("touch-match");
-    const hudTop = tutorial ? touchLayout ? 108 : 154 : 71;
-    const safeTop = Math.max(hudTop * scale, h * .115, (67 + 30 * scoreboardReveal) * scale);
+    const hudTop = touchLayout && tutorial ? 104 : 78;
+    const safeTop = Math.max(hudTop * scale, h * .115, (69 + (touchLayout ? 64 : 111) * scoreboardReveal) * scale);
     const zoom = Math.min(w / W, (h-safeTop) / Math.max(1,H-g.ball.position.y+28));
     const left = (w - W * zoom) / 2;
     const top = h - H * zoom;
@@ -873,17 +783,9 @@ export function renderer(canvas, court = "beach") {
         c.restore();
       }
       rect(0, top + 300 * zoom, w, 180 * zoom, court === "rain" ? "#557b75" : "#3c5774");
-    } else if (left > 0 && !moonEdges) c.drawImage(bg, 0, top, w, H * zoom);
+    } else if (left > 0) c.drawImage(bg, 0, top, w, H * zoom);
     c.setTransform(zoom, 0, 0, zoom, left, top);
     if (shake) c.translate(Math.sin(now*.1)*3, Math.cos(now*.15)*2);
-    if (moonEdges) {
-      const margin = left / zoom + 4;
-      c.save();
-      c.imageSmoothingEnabled = false;
-      c.drawImage(moonEdges, 0, 0, 1, moonEdges.height, -margin, 0, margin + 2, H);
-      c.drawImage(moonEdges, 1, 0, 1, moonEdges.height, W - 2, 0, margin + 2, H);
-      c.restore();
-    }
     c.drawImage(bg, 0, 0, W, H);
     if (!reduced && court === "rain") {
       c.strokeStyle = "#d4f7ff46";
@@ -937,15 +839,12 @@ export function renderer(canvas, court = "beach") {
         // Keep the small demo athlete from showing through the foreground portrait.
         c.globalAlpha = .26 * Math.min(1, Math.abs(p.torso.position.x - 305) / 130);
       }
-      if (g.mode === "demo") person(p, true, false, undefined, blend);
-      else {
-        if (playing) drawPowerFlame(p, g.hit, now, reduced);
-        drawAthlete(p, now, reduced, playing, blend);
-      }
+      if (playing && g.mode !== "demo") drawPowerFlame(p, g.hit, now, reduced);
+      person(p, true, g.mode !== "demo");
       if (g.mode === "demo") c.globalAlpha = .26;
       if (g.phase === "live" && !tutorial && g.mode !== "demo") {
         const cueY = Math.min(455, H - 32 * scale / zoom);
-        playerCues(p, cueY, g.mode === "local");
+        playerCues(p, cueY);
 
       }
     });
@@ -955,13 +854,32 @@ export function renderer(canvas, court = "beach") {
     if (g.phase !== "feed" && (!tutorial || tutorial.opening || tutorial.index >= 3 || (tutorial.touch && tutorial.index === 2))) {
       c.save();
       if (g.mode === "demo") c.globalAlpha = .3;
-      drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle, g.ballSkin);
+      drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle);
       c.restore();
     }
 
   }
-  function drawBall(x, y, angle, skin) {
-    paintBall(c, x, y, 22, angle - .4, skin);
+  function drawBall(x, y, angle) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle - 0.4);
+    oval(0, 0, 22, 22, "#fff2ce");
+    c.save();
+    c.beginPath();
+    c.arc(0, 0, 22, 0, Math.PI * 2);
+    c.clip();
+    path("M-7 -8 Q-2 -24 13 -23 L24 -12 Q4 -14 -7 -8", "#f08154");
+    path("M-7 -8 Q14 -6 23 4 L18 20 Q7 1 -7 -8", "#efc751");
+    path("M-7 -8 Q6 8 1 24 L-14 22 Q-3 8 -7 -8", "#468f9e");
+    path("M-7 -8 Q-19 6 -24 1 L-24 -11Q-14 -8 -7 -8", "#ed8460");
+    c.restore();
+    oval(-7, -8, 3.6, 3, "#faf0cf");
+    c.beginPath();
+    c.arc(0, 0, 22, 0, Math.PI * 2);
+    c.strokeStyle = "#153847";
+    c.lineWidth = 2.2;
+    c.stroke();
+    c.restore();
   }
 
   const part = (x,y,angle) => ({position:{x,y}, angle});

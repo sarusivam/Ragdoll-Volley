@@ -4,19 +4,6 @@ Mobile and tablet gameplay · 9 December 2026
 
 Ragdoll Volley is a browser volleyball game for one player or two people sharing a device. It supports touch and keyboard controls. Automatic contact makes the first return approachable. Reading a low ball, diving to save it, setting it and timing a power shot are the core skills. Beach, Moon, City and Rooftop share one physics model. Tropical Rain also uses that model.
 
-## CrazyGames resubmission priorities
-
-CrazyGames declined the original submission with general feedback about overall quality. The reviewer did not identify a specific issue. The portal showed December 23, 2026 as the next submission date. Check the portal before resubmitting.
-
-The desktop input fix is already shipped in commit `d0e53c6`. The game uses the browser’s primary pointer to select the control layout and ignores mouse drags for the touch joystick. Chrome verified keyboard movement on an emulated touch-capable desktop and a working joystick on touch input. The updated CrazyGames preview still needs verification on actual hardware.
-
-The following changes are proposed for a future update. The current behavior is documented in Player paths below.
-
-1. After a first-time player’s first successful return, offer **Play Quick Match** as the primary action and **Keep Practicing** as the secondary action. Keep the full practice sequence available from Home.
-2. Give the opening match a forgiving low ball so beginners get an early opportunity to dive and save. Check whether high lobs and resets leave players waiting too long before the next meaningful action.
-3. Watch three new players start without coaching. Check whether they get a satisfying return or save in the first minute and whether they choose to rematch. Use what they struggle with to prioritize changes before adding modes, kits, or menu polish.
-4. In the uploaded preview, verify keyboard controls and mouse drags on desktop, joystick input on a real phone, and sound after the first interaction. Record the build and device used so future prompts can distinguish local Chrome results from portal results.
-
 ## Run and verify
 
 Use Node.js 22. The static build uses JavaScript ES modules, Vite 6, Matter.js 0.20.0, Canvas 2D, HTML dialogs and Web Audio. Artwork and audio are generated locally.

@@ -75,21 +75,6 @@ test("the playable opening retries and advances only after a resolved real retur
   assert.equal(lesson.index, 2);
 });
 
-test("a first visit waits for the match choice and can continue into practice", () => {
-  const game = new Game(undefined, "tutorial");
-  const lesson = new Tutorial(game, true, false, true);
-  for (let i = 0; i < 360 && lesson.state !== "choice"; i++)
-    lesson.step({ move: i < 32 ? 1 : 0, power: true });
-  assert.equal(lesson.state, "choice");
-  assert.equal(game.hit?.side, 0);
-  assert.equal(game.hit?.type, "tap");
-  assert.deepEqual(game.score, [0, 0]);
-  lesson.continueLessons();
-  assert.equal(lesson.opening, null);
-  assert.equal(lesson.index, 2);
-  assert.equal(lesson.state, "ready");
-});
-
 test("touch tutorial accepts a dive release with no held movement in both directions", () => {
   const game = new Game(undefined, "tutorial");
   const lesson = new Tutorial(game, true, true);
