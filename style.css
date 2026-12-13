@@ -1181,21 +1181,22 @@ dialog[data-panel=daily] { width: min(680px, 94vw); }
 .daily-play { padding: 6px 12px; }
 .shop-bar .shop-count { color: #fff6d9; }
 .shop-bar .wallet-counter { margin-left: 4px; }
+.shop-bar:has(> .shop-count[hidden]) .wallet-counter { margin-left: auto; }
 .shop-collection { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 5px; min-height: 0; }
 .shop-filters { flex-wrap: wrap; }
-dialog.shop .shop-collection:has(.ball-shelf:not([hidden])) { grid-column: 1 / -1; }
-.ball-shelf { min-height: 0; overflow: auto; padding: 3px 4px 7px; }
-.ball-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-button.ball-card { display: grid; justify-items: center; gap: 4px; padding: 6px; color: var(--ink); text-align: center; }
-button.ball-card canvas { width: 100%; height: clamp(54px, 13vh, 110px); background-color: #bde5df; }
-button.ball-card:nth-child(3n + 2) canvas { background-color: #dfd6f2; }
-button.ball-card:nth-child(3n + 3) canvas { background-color: #ffdb9d; }
-button.ball-card[aria-pressed="true"] { border-color: #0d665d; background: #d6efe2; }
-.ball-card span { font-size: 12px; font-weight: 750; }
-.ball-shelf p { margin: 7px 0 0; font-size: 13px; }
-.ball-shelf p:empty { display: none; }
-@media (max-width: 480px) {
-  .ball-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ball-preview { background: #d3ebe4; }
+button.ball-card { grid-template-rows: auto minmax(22px, auto) auto; gap: 3px; }
+.ball-card strong { align-self: center; padding-inline: 3px; font-size: 13px; line-height: 1.12; }
+.ball-card .shop-kit-status { min-height: 16px; }
+@media (max-height: 510px) and (orientation: landscape) {
+  .touch-device dialog.shop #options:has(.ball-preview:not([hidden])) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(145px, 24%) minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .touch-device dialog.shop #options:has(.ball-preview:not([hidden])) .shop-collection { display: grid; }
+  .touch-device dialog.shop #options:has(.ball-preview:not([hidden])) .shop-grid { overflow: auto; }
+  .touch-device dialog.shop .ball-preview { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 }
 .shop-filters button { font-size: 13px; }
 dialog.shop .shop-grid { max-height: 100%; }
