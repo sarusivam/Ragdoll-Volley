@@ -85,8 +85,9 @@ export class Tutorial {
     else if (this.index === 2) {
       control.jump = input.jump;
       if (this.touch) {
+        control.jumpHeld = input.jumpHeld;
         control.move = input.move;
-        if (this.state === "ready" && (input.jump || this.elapsed > 1100)) {
+        if (this.state === "ready" && (input.jump || input.jumpHeld || this.elapsed > 1100)) {
           this.state = "falling";
           Body.setStatic(ball, false);
           ball.collisionFilter.mask = 0xffffffff;

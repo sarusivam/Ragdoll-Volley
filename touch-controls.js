@@ -4,22 +4,19 @@ const actionReset = 0.38;
 const verticalSlope = 0.65;
 const verticalResetSlope = 0.48;
 const shadowClearance = 5;
-export const touchHelp = "Touch the court and drag sideways to move, up to jump, or diagonally down to dive. Steer sideways or back toward center, then drag up or down again without lifting. Tap Power just before contact.";
+export const touchHelp = "Drag sideways to move. Let go while steering to dive in that direction. Hold up to jump again on landing. Tap Power just before contact.";
 
-const stickArt = `<span class="stick-center"></span>
-  <span class="stick-sector" data-direction="left"><svg viewBox="0 0 16 16"><path d="m10 3-5 5 5 5"/></svg></span>
-  <span class="stick-sector" data-direction="right"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></span>
-  <span class="stick-sector" data-direction="up"><svg viewBox="0 0 16 16"><path d="m3 10 5-5 5 5"/></svg>Jump</span>
-  <span class="stick-sector" data-direction="down">Dive<svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></span>`;
+const stickArt = '<span class="stick-knob"></span>';
 const powerArt = `<svg viewBox="0 0 24 28" aria-hidden="true"><path d="m13 1-10 15h8l-1 11 11-16h-8l3-10z"/></svg>`;
 
-export function touchLayoutPreview(side) {
+export function touchLayoutPreview(side, shirt) {
   const preview = document.createElement("span");
   preview.className = "touch-preview";
   preview.dataset.power = side;
   preview.setAttribute("aria-hidden", "true");
+  preview.style.setProperty("--stick-shirt", shirt ?? "");
   preview.innerHTML = `<span class="touch-stick">${stickArt}</span>
-    <span class="touch-sample"></span><span class="touch-power">${powerArt}</span>`;
+    <span class="touch-power">${powerArt}</span>`;
   return preview;
 }
 
@@ -27,7 +24,7 @@ export function touchFrameFits(width, height, local) {
   return width > height && width >= (local ? 640 : 500) && height >= (local ? 330 : 300);
 }
 
-export function createTouchControls(root, surface, heldDirection = () => 0) {
+export function createTouchControls(root, surface) {
   const enabled = () => !root.hidden && !root.inert;
   const canStart = event => enabled() && event.pointerType !== "mouse" && event.button === 0;
   const players = [0, 1].map(side => {
@@ -36,8 +33,7 @@ export function createTouchControls(root, surface, heldDirection = () => 0) {
     group.dataset.side = side;
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "Player " + (side + 1) + " touch controls");
-    group.innerHTML = `<div class="touch-stick" aria-hidden="true" hidden>${stickArt}
-        <span class="touch-player-label">P${side + 1}</span></div>
+    group.innerHTML = `<div class="touch-stick" aria-hidden="true" hidden>${stickArt}</div>
       <button type="button" class="touch-power" tabindex="-1" aria-label="Player ${side + 1} Power">
         ${powerArt}<span>Power</span><span class="touch-player-label" aria-hidden="true">P${side + 1}</span>
       </button>`;
@@ -50,8 +46,8 @@ export function createTouchControls(root, surface, heldDirection = () => 0) {
       const id = pad?.id;
       pad = undefined;
       move = 0;
-      delete stick.dataset.horizontal;
-      delete stick.dataset.vertical;
+      stick.style.removeProperty("--stick-x");
+      stick.style.removeProperty("--stick-y");
       stick.hidden = true;
       if (id !== undefined && surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
     }
@@ -76,29 +72,27 @@ export function createTouchControls(root, surface, heldDirection = () => 0) {
       const y = Math.max(radius, Math.min(bounds.height - radius - shadowClearance, event.clientY - bounds.top));
       stick.style.left = x + "px";
       stick.style.top = y + "px";
-      pad = { id: event.pointerId, x: event.clientX, y: event.clientY, radius: radius * 0.74, vertical: "" };
+      pad = { id: event.pointerId, x: event.clientX, y: event.clientY, radius: radius * 0.74, up: false };
     }
     surface.addEventListener("pointermove", event => {
       if (pad?.id !== event.pointerId) return;
       const x = (event.clientX - pad.x) / pad.radius;
       const y = (event.clientY - pad.y) / pad.radius;
       const horizontal = Math.abs(x);
-      const vertical = Math.abs(y);
-      const direction = y < 0 ? "up" : "down";
+      const up = -y;
       move = horizontal >= moveThreshold ? Math.sign(x) : 0;
-      stick.dataset.horizontal = move < 0 ? "left" : move > 0 ? "right" : "";
-      if (pad.vertical !== direction || vertical < actionReset || vertical < horizontal * verticalResetSlope) {
-        pad.vertical = "";
-      }
-      if (!pad.vertical && vertical >= actionThreshold && vertical >= horizontal * verticalSlope) {
-        pad.vertical = direction;
-        if (direction === "up") jump = true;
-        else diveDirection ??= move || heldDirection(side);
-      }
-      stick.dataset.vertical = pad.vertical;
+      const jumpHeld = up >= (pad.up ? actionReset : actionThreshold) &&
+        up >= horizontal * (pad.up ? verticalResetSlope : verticalSlope);
+      if (jumpHeld && !pad.up) jump = true;
+      pad.up = jumpHeld;
+      const travel = pad.radius * 0.8 / Math.max(1, Math.hypot(x, y));
+      stick.style.setProperty("--stick-x", x * travel + "px");
+      stick.style.setProperty("--stick-y", y * travel + "px");
     });
     surface.addEventListener("pointerup", event => {
-      if (pad?.id === event.pointerId) endPad();
+      if (pad?.id !== event.pointerId) return;
+      if (move) diveDirection ??= move;
+      endPad();
     });
 
     power.addEventListener("pointerdown", event => {
@@ -136,7 +130,7 @@ export function createTouchControls(root, surface, heldDirection = () => 0) {
         diveDirection = undefined;
       },
       read() {
-        const input = { move, jump, dive: diveDirection !== undefined, diveDirection, power: shot };
+        const input = { move, jump, jumpHeld: pad?.up === true, dive: diveDirection !== undefined, diveDirection, power: shot };
         jump = shot = false;
         diveDirection = undefined;
         return input;
@@ -158,11 +152,12 @@ export function createTouchControls(root, surface, heldDirection = () => 0) {
 
   function clear() { players.forEach(player => player.clear()); }
   return {
-    configure(local, powerSide) {
+    configure(local, powerSide, kits = []) {
       if (root.dataset.local !== String(local)) clear();
       root.dataset.local = String(local);
       root.dataset.power = powerSide;
       players[1].group.hidden = !local;
+      players.forEach(({group}, side) => group.style.setProperty("--stick-shirt", kits[side]?.shirt ?? ""));
     },
     clear,
     read(side) { return players[side].read(); },

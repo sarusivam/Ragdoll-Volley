@@ -7,7 +7,10 @@ import { createTouchControls, touchFrameFits } from "../touch-controls.js";
 
 class Element extends EventTarget {
   dataset = {};
-  style = {};
+  style = {
+    setProperty(name, value) { this[name] = value; },
+    removeProperty(name) { delete this[name]; },
+  };
   children = [];
   captures = new Set();
   classes = new Set();
@@ -37,13 +40,13 @@ function pointer(target, type, pointerId, clientX = 0, clientY = 0, pointerType 
   }));
 }
 
-function setup(local = false, heldDirection) {
+function setup(local = false) {
   const previousDocument = globalThis.document;
   globalThis.document = { createElement: () => new Element() };
   try {
     const root = new Element();
     const court = new Element();
-    const controls = createTouchControls(root, court, heldDirection);
+    const controls = createTouchControls(root, court);
     controls.configure(local, "right");
     controls.show(true, true);
     const [p1, p2] = root.children;
@@ -54,15 +57,18 @@ function setup(local = false, heldDirection) {
   }
 }
 
-const idle = { move: 0, jump: false, dive: false, diveDirection: undefined, power: false };
+const idle = { move: 0, jump: false, jumpHeld: false, dive: false, diveDirection: undefined, power: false };
 const input = (controls, state, side = 0) => assert.deepEqual(controls.read(side), { ...idle, ...state });
 const pad = (court, x, y, id = 1) => pointer(court, "pointerdown", id, x, y);
 const drag = (court, x, y, id = 1) => pointer(court, "pointermove", id, x, y);
 const release = (court, id = 1) => pointer(court, "pointerup", id);
 const { Body } = Matter;
 
-test("pad starts neutral at the press, moves digitally and releases without diving", () => {
-  const { controls, court, p1 } = setup();
+test("pad starts neutral at the press and the jersey-colored knob tracks held movement", () => {
+  const { controls, court, p1, p2 } = setup(true);
+  controls.configure(true, "right", [{ shirt: "#fb683b" }, { shirt: "#367bcc" }]);
+  assert.equal(p1.style["--stick-shirt"], "#fb683b");
+  assert.equal(p2.style["--stick-shirt"], "#367bcc");
   pointer(court, "pointerdown", 5, 29, 100, "mouse");
   assert.equal(p1.stick.hidden, true);
   pad(court, 29, 100);
@@ -70,112 +76,79 @@ test("pad starts neutral at the press, moves digitally and releases without divi
   assert.equal(p1.stick.style.top, "88px");
   input(controls, {});
   drag(court, 55, 105);
+  assert.ok(parseFloat(p1.stick.style["--stick-x"]) > 0);
   input(controls, { move: 1 });
+  drag(court, 29, 100);
   release(court);
   input(controls, {});
   assert.equal(p1.stick.hidden, true);
+  assert.equal(p1.stick.style["--stick-x"], undefined);
   pad(court, 350, 180, 2);
   assert.equal(p1.stick.style.left, "326px");
   input(controls, {});
 });
 
-test("diagonals hold movement and small vertical changes do not rearm a sector", () => {
+test("jump diagonals steer and distinct re-entries respect the vertical and angular reset", () => {
   const { controls, court } = setup();
   pad(court, 150, 150);
   drag(court, 204, 125);
   input(controls, { move: 1 }); // Mostly sideways, even past the vertical threshold.
   drag(court, 174, 126);
-  input(controls, { move: 1, jump: true });
-  drag(court, 128, 124);
-  input(controls, { move: -1 });
-  drag(court, 150, 133);
-  drag(court, 150, 120);
-  input(controls, {});
-  drag(court, 150, 137);
-  drag(court, 127, 175);
-  input(controls, { move: -1, dive: true, diveDirection: -1 });
-  drag(court, 175, 178);
-  input(controls, { move: 1 });
-  drag(court, 150, 150);
-  drag(court, 150, 176);
-  input(controls, { dive: true, diveDirection: 0 });
-});
-
-test("steering sideways rearms the action without requiring a return to the center", () => {
-  const { controls, court, p1 } = setup();
-  pad(court, 150, 150);
-  drag(court, 175, 125);
-  input(controls, { move: 1, jump: true });
+  input(controls, { move: 1, jump: true, jumpHeld: true });
   drag(court, 196, 125); // Between the entry and exit angles.
-  assert.equal(p1.stick.dataset.vertical, "up");
-  drag(court, 175, 125);
-  input(controls, { move: 1 });
-  drag(court, 213, 125); // Clearly sideways, at the same vertical offset.
-  assert.equal(p1.stick.dataset.vertical, "");
-  drag(court, 175, 125);
-  input(controls, { move: 1, jump: true });
-  assert.equal(p1.stick.hidden, false);
-});
-
-test("a quick switch between up and down queues the new action without a middle sample", () => {
-  const { controls, court } = setup();
-  pad(court, 150, 150);
+  input(controls, { move: 1, jumpHeld: true });
+  drag(court, 150, 133);
+  input(controls, { jumpHeld: true });
+  drag(court, 150, 137);
+  input(controls, {});
   drag(court, 150, 120);
+  input(controls, { jump: true, jumpHeld: true });
+  drag(court, 211, 120);
+  input(controls, { move: 1, jumpHeld: true });
+  drag(court, 221, 120);
+  input(controls, { move: 1 });
+  drag(court, 150, 120);
+  release(court);
   input(controls, { jump: true });
-  drag(court, 175, 180);
-  input(controls, { move: 1, dive: true, diveDirection: 1 });
-  drag(court, 125, 120);
-  input(controls, { move: -1, jump: true });
 });
 
-test("a second dive in the opposite direction can start on the same touch after the slide", () => {
+test("a normal sideways release queues one dive in the direction held at release", () => {
   const { controls, court, p1 } = setup();
   const game = new Game(undefined, "training");
   const player = game.players[0];
   pad(court, 150, 150);
-  drag(court, 175, 176);
-  game.step([controls.read(0)]);
-  assert.equal(player.dive, T.diveMs);
-  assert.equal(player.facing, 1);
-  for (let step = 0; step <= Math.ceil(T.diveMs / T.dt); step++) game.step([controls.read(0)]);
-  assert.equal(player.dive, 0);
-  drag(court, 218, 176);
-  game.step([controls.read(0)]);
-  drag(court, 125, 176);
+  drag(court, 175, 150);
+  input(controls, { move: 1 });
+  drag(court, 125, 150);
+  release(court);
+  assert.equal(p1.stick.hidden, true);
   game.step([controls.read(0)]);
   assert.equal(player.dive, T.diveMs);
   assert.equal(player.facing, -1);
-  assert.equal(p1.stick.hidden, false);
-});
-
-test("neutral and directed dives preserve activation direction through later movement or release", () => {
-  const { controls, court } = setup();
+  input(controls, {});
+  for (let step = 0; step <= Math.ceil(T.diveMs / T.dt); step++) game.step([idle]);
   pad(court, 150, 150);
-  drag(court, 150, 175);
-  drag(court, 124, 170);
-  const neutral = controls.read(0);
-  assert.deepEqual(neutral, { ...idle, move: -1, dive: true, diveDirection: 0 });
-  const game = new Game(undefined, "training");
-  game.step([neutral]);
-  assert.equal(game.players[0].facing, 1);
-  drag(court, 150, 150);
-  drag(court, 125, 175);
+  drag(court, 176, 150);
   release(court);
-  input(controls, { dive: true, diveDirection: -1 });
+  game.step([controls.read(0)]);
+  assert.equal(player.dive, T.diveMs);
+  assert.equal(player.facing, 1);
   input(controls, {});
 });
 
-test("a straight down gesture snapshots a held keyboard direction at entry", () => {
-  let held = -1;
-  const { controls, court } = setup(false, () => held);
+test("downward drags do not trigger a dive and a centered release clears earlier steering", () => {
+  const { controls, court } = setup();
   pad(court, 150, 150);
-  drag(court, 150, 176);
-  held = 1;
+  drag(court, 150, 185);
+  input(controls, {});
+  drag(court, 125, 185);
+  input(controls, { move: -1 });
+  drag(court, 150, 185);
   release(court);
-  input(controls, { dive: true, diveDirection: -1 });
+  input(controls, {});
 });
 
-test("an upward re-entry spends Double Jump without lifting, and a hold never repeats", () => {
+test("holding up jumps on landing and preserves Double Jump", () => {
   const { controls, court } = setup();
   const game = new Game(undefined, "training");
   const player = game.players[0];
@@ -185,7 +158,33 @@ test("an upward re-entry spends Double Jump without lifting, and a hold never re
   drag(court, 150, 120);
   game.step([controls.read(0)]);
   assert.ok(player.torso.velocity.y < -9);
+  let repeatJumps = 0;
+  for (let step = 0; step < 600 && repeatJumps < 2; step++) {
+    const before = player.torso.velocity.y;
+    const grounded = player.parts.some(part => part.bounds.max.y >= T.floor - 2);
+    game.step([controls.read(0)]);
+    if (before >= 0 && player.torso.velocity.y < -9) {
+      assert.ok(grounded);
+      repeatJumps++;
+    }
+  }
+  assert.equal(repeatJumps, 2);
   assert.equal(player.airJump, true);
+  release(court);
+  input(controls, {});
+  for (let step = 0; step < 300; step++) game.step([controls.read(0)]);
+  assert.ok(Math.abs(player.torso.velocity.y) < 2);
+});
+
+test("a fresh upward entry can still spend Double Jump while airborne", () => {
+  const { controls, court } = setup();
+  const game = new Game(undefined, "training");
+  const player = game.players[0];
+  player.airJump = true;
+  for (let step = 0; step < 120; step++) game.step([idle]);
+  pad(court, 150, 150);
+  drag(court, 150, 120);
+  game.step([controls.read(0)]);
   for (let step = 0; step < 12; step++) game.step([controls.read(0)]);
   assert.equal(player.airJump, true);
   drag(court, 221, 120);
@@ -193,17 +192,6 @@ test("an upward re-entry spends Double Jump without lifting, and a hold never re
   game.step([controls.read(0)]);
   assert.ok(player.torso.velocity.y < -9);
   assert.equal(player.airJump, false);
-  let jumps = 0;
-  for (let step = 0; step < 390; step++) {
-    const before = player.torso.velocity.y;
-    game.step([controls.read(0)]);
-    if (before >= 0 && player.torso.velocity.y < -9) jumps++;
-  }
-  assert.equal(jumps, 0);
-  drag(court, 221, 120);
-  drag(court, 150, 120);
-  game.step([controls.read(0)]);
-  assert.ok(player.torso.velocity.y < -9);
 });
 
 for (const powerFirst of [false, true]) {
@@ -218,7 +206,7 @@ for (const powerFirst of [false, true]) {
     }
     const dive = () => {
       pad(court, 150, 150);
-      drag(court, 176, 176);
+      drag(court, 176, 150);
       release(court);
     };
     const power = () => {
@@ -284,10 +272,13 @@ test("each half owns a pad and a Power pointer, and crossing center keeps owners
   drag(court, 395, 189, 2);
   drag(court, 649, 150, 7);
   assert.deepEqual([...court.captures], [1, 2]);
-  input(controls, { move: 1, dive: true, diveDirection: 1, power: true });
-  input(controls, { move: -1, dive: true, diveDirection: -1, power: true }, 1);
-  input(controls, { move: 1 });
+  input(controls, { move: 1, power: true });
+  input(controls, { move: -1, power: true }, 1);
+  release(court);
+  input(controls, { dive: true, diveDirection: 1 });
   input(controls, { move: -1 }, 1);
+  release(court, 2);
+  input(controls, { dive: true, diveDirection: -1 }, 1);
 });
 
 test("cancel and lost capture clear only the affected control, while pause clears all", () => {
@@ -301,7 +292,7 @@ test("cancel and lost capture clear only the affected control, while pause clear
   pointer(court, "pointercancel", 1);
   pointer(p2.power, "lostpointercapture", 4);
   input(controls, { power: true });
-  input(controls, { move: -1, jump: true }, 1);
+  input(controls, { move: -1, jump: true, jumpHeld: true }, 1);
   assert.equal(p1.stick.hidden, true);
   assert.equal(p2.stick.hidden, false);
   assert.equal(p1.power.classes.has("held"), true);

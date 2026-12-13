@@ -63,13 +63,12 @@ Input uses physical `KeyboardEvent.code`. Movement uses held keys. Jump, dive an
 | --- | --- |
 | Touch a free spot on the court | Show a neutral floating pad at the touch |
 | Drag left or right | Move at keyboard speed while held |
-| Drag up, up-left or up-right | Queue one Jump. Diagonals also hold movement |
-| Drag down-left or down-right | Queue one Dive in that screen direction and hold movement |
-| Drag straight down | Queue one Dive with any held horizontal direction, or toward the net when neutral |
-| Lift the direction thumb | Stop held movement and dismiss the pad |
+| Drag up, up-left or up-right | Jump and keep jumping on landing while held. Diagonals also steer |
+| Lift the direction thumb while steering | Dive in the held screen direction and dismiss the pad |
+| Lift the direction thumb from neutral | Dismiss the pad |
 | Touch down on Power | Queue one Power press. The existing contact window and cooldown apply |
 
-Jump and Dive trigger on entry. Steer sideways or return toward the center, then drag up or down again without lifting. Moving directly between the up and down sectors also triggers the new action. Holding a sector fires once. A second upward entry can spend a Double Jump pickup while airborne. Lifting the thumb queues no Dive. Power can be pressed at the same time as Dive or later in the slide. A held Power press fires once. Each direction pad measures movement from the original touch, even when its artwork shifts to fit at the edge.
+The pad is a transparent ring. The unlabeled thumbstick follows the drag and uses the equipped jersey's shirt color. Each pad measures movement from the original touch, even when the ring shifts to fit at the edge. Center the stick before lifting to stop without diving. A swipe up queues a Jump, and holding up jumps again as soon as the athlete lands. A fresh upward entry can spend a Double Jump pickup while airborne. Press Power at the same time as a dive release or later in the slide. A held Power press fires once.
 
 Solo and Tutorial share the saved lower-left or lower-right Power corner. In local 2 Player, start a pad on your own half. Each Power target sits near the lower inner edge of its half, with a center gap and P1 or P2 labels. Each player can hold one direction pointer and one Power pointer simultaneously. Ownership stays with the original control after a pointer crosses the net or another target. Pause, blur, hidden pages, rotation, viewport changes, mode changes and restarts clear all inputs. Cancellation clears the affected touch control. Resume requires a fresh press. The touch Tutorial teaches a high jump, both directional dives and Power timing before the Power-ups guide.
 
@@ -87,11 +86,11 @@ Verified in Chrome 153.0.8010.36 with emulated touch and a desktop keyboard. Bro
 | 390 × 844 portrait | Settings, Kit Shop, player name editing and the local rotate prompt |
 | 821 × 462 desktop embed | Keyboard movement and dive, mouse isolation, Pause and the nested relative-base production build |
 
-The Node suite covers sector thresholds and reset, Double Jump re-entry, neutral Dive, quick releases, both Dive and Power event orders, cancellation, and the solver’s Power timing. The suite and relative-base build pass. The development QA gallery’s Quick Match result also opens a playable Rematch. The production bundle excludes QA fixtures and verification media.
+The Node suite covers jump thresholds and reset, repeated grounded jumps, Double Jump re-entry, directional and neutral releases, both Dive and Power event orders, cancellation, and the solver’s Power timing. The suite and relative-base build pass. The development QA gallery’s Quick Match result also opens a playable Rematch. The production bundle excludes QA fixtures and verification media.
 
 Real iPhone Safari and Android Chrome solo verification is pending. Shared-phone ergonomics and two-person tablet play are separate pending release checks. They require two people on the same physical device to verify reach, grip, visibility, intentional dives and Power timing.
 
-[Solo](docs/mobile/floating-pad-solo.png) · [Local 2 Player](docs/mobile/floating-pad-2-player.png) · [Perfect power dive capture](docs/mobile/power-dive.webm)
+The initial controller verification captures show the earlier pad artwork. [Solo](docs/mobile/floating-pad-solo.png) · [Local 2 Player](docs/mobile/floating-pad-2-player.png) · [Perfect power dive capture](docs/mobile/power-dive.webm)
 
 ## Simulation and feedback
 

@@ -36,7 +36,7 @@ function keyboardMove(side) {
   const [left, right] = codes[side];
   return Number(held.has(right)) - Number(held.has(left));
 }
-const touch = createTouchControls(touchRoot, $("#court"), keyboardMove);
+const touch = createTouchControls(touchRoot, $("#court"));
 function clearInputs() {
   clock.held.clear();
   clock.pressed.clear();
@@ -136,7 +136,7 @@ function updateLesson() {
     $("#lesson-copy").hidden = token === "success";
     if (isTouch) {
       $("#lesson-copy").textContent = opening.missed
-        ? "Drag right, then let go when you reach the ring."
+        ? "Drag right, then center the stick when you reach the ring."
         : "Touch the court and drag right to the ring.";
     } else {
       $("#lesson-copy").textContent = opening.missed
@@ -169,8 +169,8 @@ function updateLesson() {
     const direction = tutorial.diveDirection > 0 ? "right" : "left";
     const instructions = {
       2: "Touch the court and drag up to meet the high feed.",
-      3: "Drag down-right when the ring turns green.",
-      4: "Drag down-left when the ring turns green.",
+      3: "When the ring turns green, drag right and let go.",
+      4: "When the ring turns green, drag left and let go.",
       5: "Tap the " + power + " when the ring turns green.",
       6: "Tap the " + power + " as the ring turns green, before contact.",
     };
@@ -179,7 +179,7 @@ function updateLesson() {
       instruction = instructions[index];
     } else {
       instruction = index === 2 ? "Drag up as the ball drops toward the ring."
-        : tutorial.diveDirection ? "Drag down-" + direction + " when the ring turns green."
+        : tutorial.diveDirection ? "Drag " + direction + " and let go when the ring turns green."
         : "Wait for the green ring, then tap Power.";
     }
   }
@@ -404,7 +404,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   if (tutorial) updateLesson();
   if (intro) showVersus(versus, draw, g, [courtNames[court] + " Court", g.roundName].filter(Boolean).join(" · "), skipIntro, supportsTouch());
   updateScoreboard(g);
-  touch.configure(mode === "local", powerSide);
+  touch.configure(mode === "local", powerSide, kits);
   syncTouchSurface();
   if (!demo && (needsLandscape() || document.hidden)) pause();
 }
@@ -750,16 +750,17 @@ function settingsPanel() {
     help.textContent = "Choose a side for the solo Power button. " + touchHelp;
     const choices = document.createElement("div");
     choices.className = "touch-choices";
+    const shirt = home.hidden ? g.kits[0]?.shirt : duo[0].kit.shirt;
     for (const side of ["left", "right"]) {
       const button = document.createElement("button");
       button.type = "button";
-      button.append(touchLayoutPreview(side), side === "left" ? "Power on left" : "Power on right");
+      button.append(touchLayoutPreview(side, shirt), side === "left" ? "Power on left" : "Power on right");
       button.setAttribute("aria-pressed", String(powerSide === side));
       button.onclick = () => {
         clearInputs();
         powerSide = side;
         save("touch-power-side", side);
-        touch.configure(g.mode === "local", powerSide);
+        touch.configure(g.mode === "local", powerSide, g.kits);
         lastLesson = null;
         if (tutorial) updateLesson();
         for (const choice of choices.children) choice.setAttribute("aria-pressed", String(choice === button));
@@ -1556,6 +1557,7 @@ function simulate() {
     return {
       move: gesture.move || keyboardMove(i),
       jump: gesture.jump || pressed.has(j),
+      jumpHeld: gesture.jumpHeld,
       dive: gesture.dive || pressed.has(d),
       diveDirection: gesture.diveDirection,
       power: gesture.power || pressed.has(p),

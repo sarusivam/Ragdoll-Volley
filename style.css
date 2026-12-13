@@ -1924,11 +1924,6 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
   background: var(--touch-team);
   font: 900 10px/1 system-ui;
 }
-#touch-controls[data-local="true"] .touch-stick .touch-player-label {
-  top: 11%;
-  left: 24%;
-}
-
 .touch-stick, .touch-power {
   position: relative;
   box-sizing: border-box;
@@ -1942,51 +1937,19 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 .touch-stick {
   width: var(--stick-size);
   aspect-ratio: 1;
-  background: #fff4d6a8;
-  box-shadow: 0 3px #123e43b8, inset 0 0 0 3px var(--touch-team);
+  border-color: #173844a8;
+  background: transparent;
+  box-shadow: 0 0 0 1px #fff3d688, inset 0 0 0 1px #fff3d655;
 }
-.stick-center {
-  width: 19%;
+.stick-knob {
+  box-sizing: border-box;
+  width: 30%;
   aspect-ratio: 1;
   border: 2px solid var(--ink);
   border-radius: 50%;
-  background: #fff4d6cf;
-  box-shadow: 0 2px #123e4399;
-}
-.stick-sector {
-  position: absolute;
-  display: grid;
-  justify-items: center;
-  padding: 2px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font: 900 9px/1 system-ui;
-  text-transform: uppercase;
-}
-.stick-sector svg {
-  width: 14px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.stick-sector[data-direction="up"] { top: 4%; }
-.stick-sector[data-direction="down"] { bottom: 5%; }
-.stick-sector[data-direction="left"] { left: 7%; }
-.stick-sector[data-direction="right"] { right: 7%; }
-.touch-stick[data-horizontal="left"] [data-direction="left"],
-.touch-stick[data-horizontal="right"] [data-direction="right"],
-.touch-stick[data-vertical="up"] [data-direction="up"],
-.touch-stick[data-vertical="down"] [data-direction="down"] {
-  border-color: var(--ink);
-  background: var(--touch-team);
-  box-shadow: inset 0 1px #fff8;
-  transform: translateY(1px);
-}
-.touch-stick:is([data-horizontal="left"], [data-horizontal="right"], [data-vertical="up"], [data-vertical="down"]) {
-  box-shadow: 0 1px #123e43b8, inset 0 0 0 3px var(--touch-team);
+  background: var(--stick-shirt, var(--touch-team));
+  box-shadow: 0 0 0 1px #fff3d6aa, 0 2px 3px #102f4066;
+  translate: var(--stick-x, 0px) var(--stick-y, 0px);
 }
 .touch-power {
   width: var(--power-size);
@@ -2072,19 +2035,7 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
   background: linear-gradient(#8ed9eb 0 70%, #e9be8b 70%);
 }
 .touch-preview .touch-stick { position: absolute; top: 6px; left: calc(50% - 22px); }
-.touch-preview .stick-sector { padding: 0; font-size: 5px; }
-.touch-preview .stick-sector svg { width: 7px; height: 6px; }
-.touch-sample {
-  position: absolute;
-  top: 22px;
-  left: calc(50% - 6px);
-  width: 10px;
-  aspect-ratio: 1;
-  border: 1px solid var(--ink);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px #fff4d6aa;
-  background: var(--touch-team);
-}
+.touch-preview .stick-knob { --stick-x: 7px; --stick-y: -5px; }
 .touch-preview .touch-power { position: absolute; right: 6px; bottom: 5px; }
 .touch-preview[data-power="left"] .touch-power { left: 6px; right: auto; }
 .touch-preview .touch-power svg { width: 10px; height: 13px; }
