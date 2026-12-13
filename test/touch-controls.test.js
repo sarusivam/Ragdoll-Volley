@@ -79,7 +79,7 @@ test("pad starts neutral at the press, moves digitally and releases without divi
   input(controls, {});
 });
 
-test("diagonals hold movement and sector hysteresis requires a return toward neutral", () => {
+test("diagonals hold movement and small vertical changes do not rearm a sector", () => {
   const { controls, court } = setup();
   pad(court, 150, 150);
   drag(court, 204, 125);
@@ -99,6 +99,53 @@ test("diagonals hold movement and sector hysteresis requires a return toward neu
   drag(court, 150, 150);
   drag(court, 150, 176);
   input(controls, { dive: true, diveDirection: 0 });
+});
+
+test("steering sideways rearms the action without requiring a return to the center", () => {
+  const { controls, court, p1 } = setup();
+  pad(court, 150, 150);
+  drag(court, 175, 125);
+  input(controls, { move: 1, jump: true });
+  drag(court, 196, 125); // Between the entry and exit angles.
+  assert.equal(p1.stick.dataset.vertical, "up");
+  drag(court, 175, 125);
+  input(controls, { move: 1 });
+  drag(court, 213, 125); // Clearly sideways, at the same vertical offset.
+  assert.equal(p1.stick.dataset.vertical, "");
+  drag(court, 175, 125);
+  input(controls, { move: 1, jump: true });
+  assert.equal(p1.stick.hidden, false);
+});
+
+test("a quick switch between up and down queues the new action without a middle sample", () => {
+  const { controls, court } = setup();
+  pad(court, 150, 150);
+  drag(court, 150, 120);
+  input(controls, { jump: true });
+  drag(court, 175, 180);
+  input(controls, { move: 1, dive: true, diveDirection: 1 });
+  drag(court, 125, 120);
+  input(controls, { move: -1, jump: true });
+});
+
+test("a second dive in the opposite direction can start on the same touch after the slide", () => {
+  const { controls, court, p1 } = setup();
+  const game = new Game(undefined, "training");
+  const player = game.players[0];
+  pad(court, 150, 150);
+  drag(court, 175, 176);
+  game.step([controls.read(0)]);
+  assert.equal(player.dive, T.diveMs);
+  assert.equal(player.facing, 1);
+  for (let step = 0; step <= Math.ceil(T.diveMs / T.dt); step++) game.step([controls.read(0)]);
+  assert.equal(player.dive, 0);
+  drag(court, 218, 176);
+  game.step([controls.read(0)]);
+  drag(court, 125, 176);
+  game.step([controls.read(0)]);
+  assert.equal(player.dive, T.diveMs);
+  assert.equal(player.facing, -1);
+  assert.equal(p1.stick.hidden, false);
 });
 
 test("neutral and directed dives preserve activation direction through later movement or release", () => {
@@ -141,7 +188,7 @@ test("an upward re-entry spends Double Jump without lifting, and a hold never re
   assert.equal(player.airJump, true);
   for (let step = 0; step < 12; step++) game.step([controls.read(0)]);
   assert.equal(player.airJump, true);
-  drag(court, 150, 150);
+  drag(court, 221, 120);
   drag(court, 150, 120);
   game.step([controls.read(0)]);
   assert.ok(player.torso.velocity.y < -9);
@@ -153,6 +200,10 @@ test("an upward re-entry spends Double Jump without lifting, and a hold never re
     if (before >= 0 && player.torso.velocity.y < -9) jumps++;
   }
   assert.equal(jumps, 0);
+  drag(court, 221, 120);
+  drag(court, 150, 120);
+  game.step([controls.read(0)]);
+  assert.ok(player.torso.velocity.y < -9);
 });
 
 for (const powerFirst of [false, true]) {

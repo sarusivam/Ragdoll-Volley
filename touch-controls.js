@@ -2,8 +2,9 @@ const moveThreshold = 0.24;
 const actionThreshold = 0.58;
 const actionReset = 0.38;
 const verticalSlope = 0.65;
+const verticalResetSlope = 0.48;
 const shadowClearance = 5;
-export const touchHelp = "Touch the court and drag sideways to move. Drag up to jump or diagonally down to dive in that direction. Tap Power just before contact.";
+export const touchHelp = "Touch the court and drag sideways to move, up to jump, or diagonally down to dive. Steer sideways or back toward center, then drag up or down again without lifting. Tap Power just before contact.";
 
 const stickArt = `<span class="stick-center"></span>
   <span class="stick-sector" data-direction="left"><svg viewBox="0 0 16 16"><path d="m10 3-5 5 5 5"/></svg></span>
@@ -81,13 +82,17 @@ export function createTouchControls(root, surface, heldDirection = () => 0) {
       if (pad?.id !== event.pointerId) return;
       const x = (event.clientX - pad.x) / pad.radius;
       const y = (event.clientY - pad.y) / pad.radius;
+      const horizontal = Math.abs(x);
       const vertical = Math.abs(y);
-      move = Math.abs(x) >= moveThreshold ? Math.sign(x) : 0;
+      const direction = y < 0 ? "up" : "down";
+      move = horizontal >= moveThreshold ? Math.sign(x) : 0;
       stick.dataset.horizontal = move < 0 ? "left" : move > 0 ? "right" : "";
-      if (vertical < actionReset) pad.vertical = "";
-      if (!pad.vertical && vertical >= actionThreshold && vertical >= Math.abs(x) * verticalSlope) {
-        pad.vertical = y < 0 ? "up" : "down";
-        if (y < 0) jump = true;
+      if (pad.vertical !== direction || vertical < actionReset || vertical < horizontal * verticalResetSlope) {
+        pad.vertical = "";
+      }
+      if (!pad.vertical && vertical >= actionThreshold && vertical >= horizontal * verticalSlope) {
+        pad.vertical = direction;
+        if (direction === "up") jump = true;
         else diveDirection ??= move || heldDirection(side);
       }
       stick.dataset.vertical = pad.vertical;
