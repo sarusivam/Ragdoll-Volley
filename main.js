@@ -354,6 +354,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   g.difficulty = difficulty;
   g.court = court;
   g.prefs = prefs;
+  $("#rally-countdown").dataset.court = court;
   if (mode === "endless") rallyBest = rallyScores.scores[0] ?? 0;
   $("#chaos-warning").hidden = true;
   $("#rally-board").hidden = mode !== "endless";
@@ -451,14 +452,20 @@ function pausePanel() {
 }
 function updateServeHUD() {
   const counter = $("#rally-countdown");
-  const seconds = String(Math.ceil(rallyCountdown / 1000 - .000001));
+  const numeral = Math.ceil(rallyCountdown / 1000 - .000001);
+  const seconds = String(numeral);
   const cueChanged = counter.hidden || counter.dataset.step !== seconds;
   counter.hidden = !rallyCountdown || Boolean(intro);
   if (!counter.hidden && cueChanged && !clock.paused && !document.hidden)
-    sound.play("countdown", Number(seconds));
+    sound.play("countdown", numeral);
   if (counter.dataset.step !== seconds) {
     counter.dataset.step = seconds;
-    $("#rally-count").textContent = seconds;
+    $("#rally-count").textContent = numeral ? seconds : "";
+  }
+  if (!counter.hidden) {
+    const elapsed = numeral * 1000 - rallyCountdown;
+    const opacity = prefs.motion ? 1 : Math.max(0, Math.min(1, elapsed / 155, (1000 - elapsed) / 210));
+    counter.style.opacity = opacity.toFixed(3);
   }
   if (g.mode === "endless") {
     const streak = $("#rally-streak"), best = $("#rally-best");

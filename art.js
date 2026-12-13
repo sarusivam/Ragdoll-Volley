@@ -768,7 +768,7 @@ export function renderer(canvas, court = "beach") {
     // Reserve the HUD in screen pixels, including at the apex of a long lob.
     const touchLayout = canvas.parentElement.classList.contains("touch-match");
     const hudTop = touchLayout && tutorial ? 104 : 78;
-    const safeTop = Math.max(hudTop * scale, h * .115, (69 + (touchLayout ? 64 : 111) * scoreboardReveal) * scale);
+    const safeTop = Math.max(hudTop * scale, h * .115, (76 + 36 * scoreboardReveal) * scale);
     const zoom = Math.min(w / W, (h-safeTop) / Math.max(1,H-g.ball.position.y+28));
     const left = (w - W * zoom) / 2;
     const top = h - H * zoom;

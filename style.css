@@ -398,31 +398,36 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
 }
 .secondary { background: #e5f0e4; }
 
-/* The illustrated court sign moves as one panel during the point break. */
+/* The score face stays fixed while the point's name strip appears below it. */
 .scoreboard {
   --reveal: 0;
   position: fixed;
-  top: calc(9px + var(--reveal) * clamp(20px, 5vh, 40px));
+  top: calc(8px + var(--safe-t, 0px));
   left: 50%;
   translate: -50% 0;
-  width: calc(clamp(134px, 18vw, 188px) + var(--reveal) * clamp(182px, 33vw, 294px));
-  box-sizing: border-box;
-  padding: 4px;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: #fff3d6;
-  box-shadow: 0 3px var(--ink), 0 6px 9px #102b3933;
+  width: clamp(120px, 16vw, 168px);
+  color: #123e43;
   pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
-.reduced .scoreboard { top: 9px; }
+.scoreboard * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .score-face {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
   overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 7px;
-  background: var(--ink);
+  border: 2px solid #123e43;
+  border-radius: 14px;
+  background: #fff1cf;
+  box-shadow: 0 3px #123e43, 0 5px 8px #102b3940;
+  pointer-events: auto;
 }
 .score-side, .result-score {
   --team-paper: var(--player-one);
@@ -435,31 +440,55 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   background: var(--team-paper);
 }
 .score-side + .score-side, .result-score + .result-score { --team-paper: var(--player-two); }
-.score-side { padding: 4px 7px 5px; box-shadow: inset 0 2px #fff9, inset 0 -3px #102b391c; }
-.score-name {
-  width: 100%;
-  height: calc(var(--reveal) * 1.35em);
-  opacity: var(--reveal);
-  overflow: hidden;
-  font: 850 clamp(13px, 2.3vh, 19px)/1.35 system-ui, sans-serif;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.score-side {
+  padding: 5px 6px 8px;
+  background: #fff1cf;
+  box-shadow: inset 0 2px #fff8;
+}
+.score-side + .score-side { border-left: 2px solid #123e43; }
+.score-side::after {
+  content: "";
+  position: absolute;
+  inset: auto 19% 4px;
+  height: 3px;
+  border-radius: 5px;
+  background: var(--team-paper);
 }
 .score-value {
-  font: italic 950 calc(clamp(27px, 4.5vh, 37px) + var(--reveal) * 11px)/1 system-ui, sans-serif;
+  font: italic 950 clamp(28px, 5.6vh, 38px)/1 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   min-width: 2ch;
   text-align: center;
 }
-.scoreboard[data-scoring="0"] .score-side:first-child,
-.scoreboard[data-scoring="1"] .score-side:last-child {
-  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px #fff3d6;
+.score-names {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(330px, 68vw);
+  padding-top: 2px;
+  overflow: hidden;
+  border: 2px solid #123e43;
+  border-radius: 0 0 10px 10px;
+  background: #fff1cf;
+  box-shadow: 0 2px #123e43;
+  opacity: var(--reveal);
+  visibility: hidden;
 }
+.scoreboard[data-revealed] .score-names { visibility: visible; pointer-events: auto; }
+.score-name {
+  padding: 5px 5px 4px;
+  font: 800 clamp(11px, 2.7vh, 15px)/1.25 system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.score-name + .score-name { border-left: 2px solid #123e43; }
+.scoreboard[data-scoring="0"] :is(.score-side, .score-name):first-child { background: var(--player-one); }
+.scoreboard[data-scoring="1"] :is(.score-side, .score-name):last-child { background: var(--player-two); }
 .scoreboard.strike[data-scoring="0"] .score-side:first-child,
-.scoreboard.strike[data-scoring="1"] .score-side:last-child {
-  background: color-mix(in srgb, var(--team-paper) 45%, #fff9e4);
-}
+.scoreboard.strike[data-scoring="1"] .score-side:last-child { box-shadow: inset 0 0 0 3px #fff8; }
 
 dialog[data-panel=results] { width: min(92vw, 840px); }
 dialog.champion { outline: 4px solid var(--gold); }
@@ -1476,27 +1505,28 @@ dialog[data-panel=rally-menu] { width: min(480px, 92vw); }
 #rally-countdown {
   position: fixed;
   z-index: 4;
-  top: max(calc(var(--safe-t) + 110px), 32%);
+  top: 50%;
   left: 50%;
   translate: -50% -50%;
-  rotate: -6deg;
-  display: grid;
-  place-items: center;
-  width: clamp(60px, 17dvh, 118px);
-  aspect-ratio: 1;
-  border: 3px solid var(--ink);
-  border-radius: 43% 51% 45% 52%;
-  background: linear-gradient(164deg, #fff4c9 0 46%, #ffd26c 47% 75%, #ffab5f 76%);
-  box-shadow: 0 5px var(--ink), inset 0 0 0 3px #fff9df;
-  color: #fff8e3;
+  color: #fff2cf;
   pointer-events: none;
+  user-select: none;
 }
+#rally-countdown[data-court="beach"] { color: #ffd273; }
+#rally-countdown[data-court="moon"] { color: #e7d9ff; }
+#rally-countdown[data-court="city"] { color: #fff0c2; }
+#rally-countdown[data-court="roof"] { color: #fff5dd; }
+#rally-countdown[data-court="rain"] { color: #caf4da; }
 #rally-count {
-  padding-right: .07em;
-  font: italic 1000 clamp(41px, 12dvh, 86px)/1 system-ui, sans-serif;
-  -webkit-text-stroke: .09em var(--ink);
+  display: block;
+  min-width: 1.2em;
+  text-align: center;
+  font: italic 1000 clamp(62px, 18dvh, 112px)/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  transform: scaleX(.82);
+  -webkit-text-stroke: .048em #12383f;
   paint-order: stroke fill;
-  text-shadow: 0 .055em var(--ink);
+  text-shadow: 0 .035em #12383f;
 }
 .match-totals { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 5px; }
 .match-totals div, .match-totals div + div {
@@ -1952,7 +1982,6 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 .touch-device #menu { left: calc(10px + var(--safe-l)); }
 .touch-device #skip-lesson { left: calc(98px + var(--safe-l)); }
 .touch-device :is(#free-play-label, #practice-hud, #chaos-warning) { right: calc(10px + var(--safe-r)); }
-.touch-device .scoreboard { top: calc(8px + var(--safe-t) + 20px * var(--reveal)); }
 .touch-device #free-play-label { right: auto; left: 50%; translate: -50% 0; }
 .touch-match .lesson-card {
   top: calc(8px + var(--safe-t));

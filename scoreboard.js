@@ -14,19 +14,18 @@ export function pointDisplay(age, reduced) {
 }
 
 export function createScoreboard(board) {
-  const sides = [...board.querySelectorAll(".score-side")].map(side => ({
-    name: side.querySelector(".score-name"),
-    score: side.querySelector(".score-value"),
-  }));
+  const names = board.querySelectorAll(".score-name");
+  const scores = board.querySelectorAll(".score-value");
   const status = board.querySelector(".score-status");
+  board.addEventListener("contextmenu", event => event.preventDefault());
   let previousReveal = -1;
   return game => {
     if (!game.competitive) return 0;
-    for (const [i, side] of sides.entries()) {
+    for (const [i, numeral] of scores.entries()) {
       const name = game.names[i];
       const score = String(game.score[i]);
-      if (side.name.textContent !== name) side.name.textContent = name;
-      if (side.score.textContent !== score) side.score.textContent = score;
+      if (names[i].textContent !== name) names[i].textContent = name;
+      if (numeral.textContent !== score) numeral.textContent = score;
     }
     const announcement = game.names.map((name, i) => name + " " + game.score[i]).join(", ");
     if (status.textContent !== announcement) status.textContent = announcement;
@@ -37,6 +36,7 @@ export function createScoreboard(board) {
     board.classList.toggle("strike", strike);
     if (previousReveal !== reveal) {
       board.style.setProperty("--reveal", reveal.toFixed(3));
+      board.toggleAttribute("data-revealed", reveal > 0);
       previousReveal = reveal;
     }
     return reveal;
