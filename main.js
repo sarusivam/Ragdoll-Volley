@@ -17,7 +17,7 @@ import { openCareer, applyResult, cupLockReason, newId } from "./career.js";
 import { dailyId } from "./progression.js";
 import { coinAmount, renderDaily, walletCounter } from "./rewards-ui.js";
 import { renderAchievement, renderRecords, renderUnlocks } from "./records.js";
-import { loadLocker, roster, duo, appearance, playerName, shopPanel, showVersus } from "./locker.js";
+import { loadLocker, roster, duo, appearance, playerName, nameField, shopPanel, showVersus } from "./locker.js";
 const versus = document.querySelector("#versus");
 const $ = selector => document.querySelector(selector);
 const clock = new Clock();
@@ -92,6 +92,8 @@ const coach = document.querySelector("#coach");
 const skip = document.querySelector("#skip-lesson");
 const keycap = document.querySelector("#lesson-key");
 let tutorial, lastLesson;
+let cueInput;
+const prefersTouchCue = () => cueInput === undefined ? supportsTouch() : cueInput === "touch";
 const cueKeys = ["A", "D", "W", "S", "Space"];
 function controlCue(key) {
   return keyName(bindings[cueKeys.indexOf(key)]);
@@ -115,7 +117,7 @@ function showKeys(keys, cue = "") {
 }
 function updateLesson() {
   const {index, state} = tutorial;
-  const isTouch = supportsTouch();
+  const isTouch = tutorial.opening ? prefersTouchCue() : tutorial.touch;
   const power = powerSide + " Power button";
   const success = state === "success";
   const prompt = tutorial.hitNow;
@@ -125,17 +127,17 @@ function updateLesson() {
     if (lastLesson === token) return;
     lastLesson = token;
     $("#lesson-stage").textContent = "First return";
-    $("#lesson-title").textContent = token === "success" ? "Nice return!" : isTouch ? "Drag to move" : "Get under the ball";
+    $("#lesson-title").textContent = token === "success" ? "Nice return!" : opening.missed ? "Try again" : "Get under the ball";
     $("#lesson-copy").hidden = token === "success";
     if (isTouch) {
       $("#lesson-copy").textContent = opening.missed
         ? "Nudge right, then center the stick under the ring."
-        : "Press anywhere on the court and drag right to the ring.";
+        : "Drag right to the ring for an automatic return.";
     } else {
       $("#lesson-copy").textContent = opening.missed
-        ? controlCopy("Tap D briefly, then stop inside the ring.")
-        : "Move right to the ring. You hit the ball automatically.";
-      showKeys(["A", "D"]);
+        ? controlCopy("Hold D until you reach the ring, then let go.")
+        : controlCopy("Hold D to reach the ring for an automatic return.");
+      showKeys(["D"]);
     }
     coach.dataset.state = token;
     keycap.hidden = isTouch || token === "success";
@@ -148,7 +150,7 @@ function updateLesson() {
   lastLesson = token;
   const [title, key, copy] = lessons[index];
   coach.dataset.state = state;
-  document.querySelector("#lesson-stage").textContent = "Lesson " + index + " of " + (lessons.length - 1);
+  document.querySelector("#lesson-stage").textContent = "Lesson " + (index + 1) + " of " + lessons.length;
   let heading = success ?
     ["Great run!", "Nice footwork!", "Good jump!", "Nice save!", "Great save!", "Strong hit!", "Good timing!"][index] : tutorial.feedback || (state === "retry" ? "Try again" : title);
   $("#lesson-copy").hidden = success;
@@ -186,6 +188,24 @@ function updateLesson() {
 function rememberTutorial() {
   save("tutorial", "seen");
 }
+function showFirstReturnChoice() {
+  resetClock(true);
+  coach.hidden = true;
+  menu.hidden = true;
+  syncTouchSurface();
+  showPanel("first-return", ".primary");
+}
+function keepPracticing() {
+  rememberTutorial();
+  dialog.close();
+  tutorial.continueLessons();
+  lastLesson = null;
+  coach.hidden = menu.hidden = false;
+  resetClock();
+  updateLesson();
+  syncTouchSurface();
+  if (needsLandscape()) pause();
+}
 function openPowerUpGuide() {
   rememberTutorial();
   coach.hidden = true;
@@ -209,18 +229,14 @@ function powerUpGuide() {
   const footer = document.createElement("div");
   footer.className = "pickup-guide-footer";
   footer.append(modeText("span", "Quick Match · First to 5"));
-  const next = action("Next", () => {
-    start("quick", "easy", randomCourt(courtIds, lastQuickCourt));
-    rallyCountdown = 0;
-    updateServeHUD();
-    syncTouchSurface();
-  }, "primary");
+  const next = action("Play Quick Match", beginQuickMatch, "primary");
   footer.append(next);
   options.append(instruction, list, footer);
 }
 function leaveTutorial() {
   rememberTutorial();
   start("demo");
+  $("#quick").focus({preventScroll: true});
 }
 const sound = courtAudio();
 const playClaim = () => sound.play("coin");
@@ -231,6 +247,7 @@ if (available("rain")) courtNames.rain = "Tropical Rain";
 const courtIds = Object.keys(courtNames);
 const lastCourt = read("court");
 let lastQuickCourt = read("quick-court");
+let hasStartedQuick = Boolean(lastQuickCourt || career.data.quickRating?.matches);
 let selectedCourt = Object.hasOwn(courtNames, lastCourt) ? lastCourt : "beach";
 const courts = new Map();
 function courtRenderer(id) {
@@ -330,7 +347,7 @@ function refreshHero() {
   draw.hero($("#hero"), appearance(duo[0]));
   homeWallet.update();
 }
-function start(mode, difficulty = "normal", court = selectedCourt, versusIntro = false, replay = null) {
+function start(mode, difficulty = "normal", court = selectedCourt, versusIntro = false, replay = null, quickOpening = false) {
   sound.stop();
   if (clock.paused && mode !== "demo") sound.unlock();
   dialog.close();
@@ -356,17 +373,21 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   g.prefs = prefs;
   if (mode === "endless") rallyBest = rallyScores.scores[0] ?? 0;
   $("#chaos-warning").hidden = true;
+  $("#dive-cue").hidden = true;
   $("#rally-board").hidden = mode !== "endless";
   $("#practice-hud").hidden = !g.reflective;
   $("#free-play-label").hidden = !g.freePlay;
-  rallyCountdown = demo || g.freePlay || g.mode === "tutorial" ? 0 : openingCountdown;
+  g.shortIntro = mode === "quick" || Boolean(replay);
+  rallyCountdown = demo || g.freePlay || g.mode === "tutorial" ? 0 : g.shortIntro ? 750 : openingCountdown;
   updateServeHUD();
   g.roundName = mode === "tournament" ? rounds[cup.wins] : mode === "survival" ? "Opponent " + (survival.beaten + 1) + " of " + survivalOpponents.length : "";
   g.survivalRound = mode === "survival" ? survival.beaten : undefined;
   if (mode === "quick") {
+    hasStartedQuick = true;
     lastQuickCourt = court;
     save("quick-court", court);
     g.quickCoach = quickCoach(career.data.quickRating);
+    if (quickOpening) g.prepareQuickOpening();
   }
   const range = mode === "quick" ? null : botRange(mode, difficulty);
   if (range) g.botCoach = quickCoach(readBotRatings()[mode + ":" + difficulty], range, mode === "survival");
@@ -384,7 +405,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
       continueButton.setAttribute("aria-label", continueButton.textContent + ", " + rounds[savedCup.wins]);
     }
   }
-  tutorial = first || mode === "tutorial" ? new Tutorial(g, true, supportsTouch()) : null;
+  tutorial = first || mode === "tutorial" ? new Tutorial(g, true, supportsTouch(), first) : null;
   lastLesson = null;
   coach.hidden = !tutorial;
   skip.textContent = "Skip tutorial";
@@ -401,7 +422,11 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   if (!demo && (needsLandscape() || document.hidden)) pause();
 }
 function quick() {
-  if (!home.hidden) start("quick", "easy", randomCourt(courtIds, lastQuickCourt));
+  if (!home.hidden) beginQuickMatch();
+}
+function beginQuickMatch() {
+  const first = !hasStartedQuick;
+  start("quick", "easy", first ? "beach" : randomCourt(courtIds, lastQuickCourt), false, null, first);
 }
 function skipIntro() {
   if (!intro || clock.paused) return;
@@ -413,6 +438,10 @@ function skipIntro() {
   syncTouchSurface();
 }
 function restart(court = g.mode === "quick" ? randomCourt(courtIds, lastQuickCourt) : g.court) {
+  if (tutorial) {
+    start(tutorial.offerMatch ? "first" : "tutorial", "normal", "beach");
+    return;
+  }
   start(g.mode, g.difficulty, court, false, g);
 }
 function pause() {
@@ -451,20 +480,37 @@ function pausePanel() {
 }
 function updateServeHUD() {
   const counter = $("#rally-countdown");
-  const seconds = String(Math.ceil(rallyCountdown / 1000 - .000001));
-  const cueChanged = counter.hidden || counter.dataset.step !== seconds;
+  const seconds = Math.ceil(rallyCountdown / 1000 - .000001);
+  const label = seconds === 1 && g.shortIntro ? "Ready" : String(seconds);
+  const cueChanged = counter.hidden || counter.dataset.step !== label;
   counter.hidden = !rallyCountdown || Boolean(intro);
   if (!counter.hidden && cueChanged && !clock.paused && !document.hidden)
-    sound.play("countdown", Number(seconds));
-  if (counter.dataset.step !== seconds) {
-    counter.dataset.step = seconds;
-    $("#rally-count").textContent = seconds;
+    sound.play("countdown", seconds);
+  if (counter.dataset.step !== label) {
+    counter.dataset.step = label;
+    $("#rally-count").textContent = label;
   }
+  updateDiveCue();
   if (g.mode === "endless") {
     const streak = $("#rally-streak"), best = $("#rally-best");
     if (streak.textContent !== String(g.rally)) streak.textContent = g.rally;
     if (best.textContent !== String(rallyBest)) best.textContent = rallyBest;
   }
+}
+function updateDiveCue() {
+  const diveCue = $("#dive-cue");
+  const cueVisible = g.quickOpening === "incoming";
+  diveCue.hidden = !cueVisible;
+  if (cueVisible) {
+    const text = prefersTouchCue() ? "Dive on the drop · Drag toward it and release"
+      : "Dive on the drop · Move + " + controlCue("S");
+    if (diveCue.textContent !== text) diveCue.textContent = text;
+  }
+}
+function useCueInput(input) {
+  if (cueInput === input) return;
+  cueInput = input;
+  lastLesson = null;
 }
 
 function finishRally() {
@@ -728,6 +774,12 @@ function settingsPanel() {
 
   const bindings = group("Controls", "settings-controls");
   keyboardReference(bindings, true);
+  const profiles = group("Players", "settings-players");
+  for (const side of [0, 1]) {
+    profiles.append(nameField(side, name => {
+      if (!side || g.mode === "local") g.names[side] = name;
+    }));
+  }
   if (supportsTouch()) {
     tabs.classList.add("has-touch-settings");
     const section = group("Touch Controls", "settings-touch");
@@ -1010,11 +1062,13 @@ function completeMatch(now) {
 }
 function results() {
   const tournament = g.mode === "tournament";
+  const casual = ["quick", "bot", "local"].includes(g.mode);
   const champion = tournament && cup.status === "champion";
   const award = champion ? cupAwards[cup.tier] : null;
   dialog.classList.toggle("champion", champion);
   const finishCard = document.createElement("div");
   finishCard.className = "result-card";
+  finishCard.classList.toggle("casual-finish", casual);
   const winningSide = g.server;
   const winner = document.createElement("canvas");
   winner.setAttribute("aria-label", champion ? "Champion with trophy" : "Winning athlete");
@@ -1046,6 +1100,7 @@ function results() {
       draw.portrait(portrait, g.players[side].kit, true, side);
       tile.append(portrait);
     }
+    if (casual) tile.append(modeText("small", side === winningSide ? "Winner" : side ? "Right side" : "Left side"));
     tile.append(label, score);
     tally.append(tile);
   }
@@ -1053,9 +1108,14 @@ function results() {
   const stats = document.createElement("dl");
   stats.className = "result-stats match-totals";
   const sideStat = key => g.mode === "local" ? g.sideStats.map(side => side[key]).join("-") : g.sideStats[0][key];
+  const saves = g.mode === "local" ? g.sideStats[0].saves + g.sideStats[1].saves : g.sideStats[0].saves;
+  const highlighted = saves ? ["Diving saves", saves]
+    : g.stats.longest ? ["Longest rally", g.stats.longest, g.stats.longest === 1 ? "return" : "returns"]
+    : ["Points played", g.score[0] + g.score[1]];
   for (const [label, value] of [
     ["Longest rally", g.stats.longest], ["Diving saves", sideStat("saves")], ["Power shot points", sideStat("powered")],
   ]) {
+    if (casual && label === highlighted[0] && (g.mode !== "local" || label !== "Diving saves")) continue;
     const cell = document.createElement("div");
     const term = document.createElement("dt");
     const number = document.createElement("dd");
@@ -1073,6 +1133,11 @@ function results() {
     recap.append(trophy);
   }
   recap.append(tally);
+  if (casual) {
+    const feature = modeText("p", "", "result-highlight");
+    feature.append(modeText("span", highlighted[0]), modeText("strong", highlighted.slice(1).join(" ")));
+    recap.append(feature);
+  }
   if (!["local", "chaos"].includes(g.mode)) {
     const earned = document.createElement("div");
     const label = document.createElement("dt");
@@ -1104,7 +1169,7 @@ function results() {
     action("Normal Rules", () => start("bot", g.difficulty, g.court), "secondary");
   } else if (!tournament) {
     action("Rematch", restart, "primary");
-    action(g.mode === "quick" ? "Change Court" : "Change court", () => chooseMap("results", court => restart(court), g.court), "result-court secondary");
+    action(casual ? "Change Court" : "Change court", () => chooseMap("results", court => restart(court), g.court), "result-court secondary");
   } else if (cup.status === "ready") {
     action("Next Round", () => { start("demo"); showPanel("continue-cup"); }, "primary");
   } else if (champion) {
@@ -1280,7 +1345,7 @@ function showPanel(name, returnFocus) {
   const homePanel = name === "settings" && !clock.paused || name === "shop";
   $("#back").textContent = homePanel ? "Close" : "Back";
   $("#back").setAttribute("aria-label", $("#back").textContent);
-  $("#back").hidden = ["pause","results","rally-results","power-ups"].includes(name);
+  $("#back").hidden = ["pause","results","rally-results","power-ups","first-return"].includes(name);
   dialog.classList.toggle("shop", name === "shop");
   dialog.classList.toggle("map-panel", name === "maps" || name === "cups" || name === "solo");
   dialog.classList.toggle("solo-gallery", name === "solo");
@@ -1288,7 +1353,7 @@ function showPanel(name, returnFocus) {
   dialog.classList.toggle("locker", name === "shop");
   dialog.classList.toggle("tournament", ["tournament", "continue-cup"].includes(name));
   document.querySelector("#panel-title").textContent =
-    { pause: needsLandscape() ? "Rotate to play" : "Paused", "power-ups": "Power-ups", survival: "Survival", chaos: "Chaos Mode", season: "Championship Season", "rally-menu": "Endless Rally", "rally-results": "Endless Rally", controls: "Controls", "local-controls": "2 Player controls", abandon: "Leave this cup match?", "replace-cup": "Start a new cup?",
+    { pause: needsLandscape() ? "Rotate to play" : "Paused", "first-return": "Nice return!", "power-ups": "Power-ups", survival: "Survival", chaos: "Chaos Mode", season: "Championship Season", "rally-menu": "Endless Rally", "rally-results": "Endless Rally", controls: "Controls", "local-controls": "2 Player controls", abandon: "Leave this cup match?", "replace-cup": "Start a new cup?",
       "continue-cup": "Continue " + cups[cup.tier] + " Cup",
       results: g.mode !== "tournament" ? g.mode === "quick" ? "Quick Match" : "Match complete" : cups[cup.tier] + " Cup · " +
         (cup.status === "champion" ? "Champion!" : g.roundName + (cup.status === "out" ? " · Eliminated" : " complete")),
@@ -1306,6 +1371,13 @@ function showPanel(name, returnFocus) {
     }, "primary");
   }
   else if (name === "results") results();
+  else if (name === "first-return") {
+    action("Play Quick Match", () => {
+      rememberTutorial();
+      beginQuickMatch();
+    }, "primary");
+    action("Keep Practicing", keepPracticing, "secondary");
+  }
   else if (name === "power-ups") powerUpGuide();
   else if (name === "survival") survivalPanel();
   else if (name === "season") seasonPanel();
@@ -1376,7 +1448,7 @@ function showPanel(name, returnFocus) {
   dialog.scrollTop = 0;
 }
 function back() {
-  if (["results", "rally-results", "pause", "power-ups"].includes(panel)) return;
+  if (["results", "rally-results", "pause", "power-ups", "first-return"].includes(panel)) return;
   if (clock.paused) {
     const target = { settings: ".pause-settings", controls: ".pause-controls", abandon: ".pause-home" }[panel];
     showPanel("pause", target);
@@ -1430,8 +1502,10 @@ $("#practice-retry").onclick = () => {
   if (!clock.paused && g.reflective && g.phase === "live") restart();
 };
 menu.onclick = pause;
-$("#tutorial").onclick = () => start("tutorial");
-skip.onclick = leaveTutorial;
+$("#tutorial").onclick = () => start("tutorial", "normal", "beach");
+skip.onclick = () => {
+  if (!coach.hidden && !clock.paused) leaveTutorial();
+};
 
 function canShowPointerControls() {
   return home.hidden && g.phase !== "finished" && !intro && !clock.paused && !needsLandscape();
@@ -1457,7 +1531,8 @@ window.visualViewport?.addEventListener("resize", resizeTouchSurface);
 touchDevice.addEventListener("change", resizeTouchSurface);
 screen.orientation?.addEventListener("change", resizeTouchSurface);
 
-start(previewId !== null || read("tutorial") === "seen" ? "demo" : "first");
+if (previewId !== null || read("tutorial") === "seen") start("demo");
+else start("first", "normal", "beach");
 window.addEventListener("blur", pause);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) pause(); });
 window.addEventListener("pagehide", () => { pause(); mirrorCup(career.flush()); });
@@ -1467,6 +1542,9 @@ function unlockPointerAudio(event) {
   if (!clock.paused && (event.pointerType === "mouse") === (event.type === "pointerdown"))
     sound.unlock();
 }
+canvas.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "mouse" && !clock.paused) useCueInput("touch");
+});
 window.addEventListener("pointerdown", unlockPointerAudio);
 window.addEventListener("pointerup", unlockPointerAudio);
 document.addEventListener("click", e => {
@@ -1504,10 +1582,12 @@ window.addEventListener("keydown", e => {
   if (!gameKeys.has(e.code)) return;
   e.preventDefault();
   if (e.repeat || held.has(e.code)) return;
+  useCueInput("keyboard");
   pressed.add(e.code);
   held.add(e.code);
 });
 window.addEventListener("keyup", e => held.delete(e.code));
+$(".scoreboard").addEventListener("contextmenu", event => event.preventDefault());
 function simulate() {
   if (intro) {
     if (intro <= T.dt) skipIntro();
@@ -1524,6 +1604,7 @@ function simulate() {
     return;
   }
   const input = codes.map(([l,r,j,d,p],i) => {
+    if (i === 1 && g.quickOpening === "ready") return { move: 0 };
     if (bots[i]) return bots[i](g);
     const gesture = touch.read(i);
     return {
@@ -1539,6 +1620,10 @@ function simulate() {
   const wasLive = before === "live";
   if (tutorial) {
     tutorial.step(input[0]);
+    if (tutorial.state === "choice") {
+      showFirstReturnChoice();
+      return;
+    }
     if (tutorial.state === "done") {
       openPowerUpGuide();
       return;

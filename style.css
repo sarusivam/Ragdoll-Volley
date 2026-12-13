@@ -217,7 +217,7 @@ button:active:not(:disabled) {transform:translateY(3px);box-shadow:0 1px var(--i
 button.primary {background:var(--orange)}
 button:focus-visible,input:focus-visible {outline:3px solid #0873bd;outline-offset:2px}
 #home button:focus-visible {outline-color:white}
-#home {position:fixed;inset:0;display:grid;place-items:center;background:#11394730}
+#home {position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#1139470d 38%,#102f4070 100%)}
 .at-home:has(dialog[open]) #home {visibility:hidden}
 .home-content {width:min(92vw,155vh,1310px);display:grid;grid-template-columns:54% 40%;gap:4%;align-items:center;container-type:inline-size}
 .brand {position:relative;height:54cqw;display:grid;justify-items:center}
@@ -226,9 +226,10 @@ h1 span {display:block;font-size:.78em;color:#fff8e3;letter-spacing:-.055em}
 #hero {position:absolute;width:100%;height:auto;bottom:-2%;filter:drop-shadow(0 .45cqw 0 #15384745)}
 nav {display:grid;grid-template-columns:1fr 1fr;gap:1.8cqw 1.2cqw}
 nav button,aside button {display:flex;align-items:center;justify-content:center;gap:.6em;border:solid .42cqw var(--ink);background:var(--cream);border-radius:1.8cqw;box-shadow:0 .65cqw var(--ink),inset 0 .38cqw #fff9,inset 0 -.52cqw #ad621832;padding:1.45cqw 0;font:1000 italic 2.05cqw/1 system-ui;text-transform:uppercase;letter-spacing:-.04em}
-nav :is(#quick, [data-mode=local], #solo) {grid-column:span 2;font-size:3cqw}
+nav :is([data-mode=local], #solo) {font-size:2.65cqw}
+nav #quick {grid-column: 1 / -1; background:#ff8d39; box-shadow:0 .76cqw var(--ink),inset 0 .42cqw #fff9,inset 0 -.55cqw #ad621832}
 nav #quick {font-size:3.95cqw;padding:2.1cqw 0;gap:.35em}
-nav button[data-mode=local] {background:#83d9ff}
+nav button[data-mode=local] {background:#a8def1}
 nav svg,aside svg {height:1.14em;width:1.22em;fill:currentColor;pointer-events:none}
 aside {position:fixed;right:2vw;top:2.5vh;display:flex;gap:1cqw}
 aside button {font-size:2.1cqw;padding:.9cqw;border-width:.3cqw;border-radius:50%;aspect-ratio:1;box-shadow:0 .36cqw var(--ink)}
@@ -261,7 +262,7 @@ dialog[data-panel=settings][open] {
 [data-panel=settings] #back { justify-self: center; margin-top: clamp(8px, 1.8vh, 15px); }
 .settings-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 11px;
@@ -286,6 +287,15 @@ dialog[data-panel=settings][open] {
   border: 1px solid #bbb39a;
   border-radius: 11px;
   background: #fffaf0;
+}
+.settings-players { display: grid; gap: 12px; }
+.settings-players label { display: grid; gap: 4px; font-size: 14px; font-weight: 750; }
+.settings-players input {
+  padding: 7px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  color: var(--ink);
+  font: inherit;
 }
 .settings-level {
   display: grid;
@@ -398,14 +408,14 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
 }
 .secondary { background: #e5f0e4; }
 
-/* The illustrated court sign moves as one panel during the point break. */
+/* Keep the score anchored while the names reveal at a point. */
 .scoreboard {
   --reveal: 0;
   position: fixed;
-  top: calc(9px + var(--reveal) * clamp(20px, 5vh, 40px));
+  top: 9px;
   left: 50%;
   translate: -50% 0;
-  width: calc(clamp(134px, 18vw, 188px) + var(--reveal) * clamp(182px, 33vw, 294px));
+  width: calc(clamp(116px, 15vw, 167px) + var(--reveal) * clamp(156px, 25vw, 240px));
   box-sizing: border-box;
   padding: 4px;
   border: 2px solid var(--ink);
@@ -413,7 +423,11 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   background: #fff3d6;
   box-shadow: 0 3px var(--ink), 0 6px 9px #102b3933;
   pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
+.scoreboard * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .reduced .scoreboard { top: 9px; }
 .score-face {
   display: grid;
@@ -451,6 +465,23 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   font-variant-numeric: tabular-nums;
   min-width: 2ch;
   text-align: center;
+}
+#dive-cue {
+  position: fixed;
+  top: calc(60px + var(--safe-t, 0px));
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  margin: 0;
+  padding: 5px 11px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--cream);
+  box-shadow: 0 2px var(--ink);
+  font: 800 clamp(12px, 2.7vh, 16px)/1.2 system-ui;
+  pointer-events: none;
+  user-select: none;
 }
 .scoreboard[data-scoring="0"] .score-side:first-child,
 .scoreboard[data-scoring="1"] .score-side:last-child {
@@ -514,6 +545,31 @@ dialog.champion { outline: 4px solid var(--gold); }
 }
 .result-score b { font: var(--lettering); font-variant-numeric: tabular-nums; }
 .result-score-winner { box-shadow: inset 0 -4px var(--ink); }
+.casual-finish .result-score small { font: 850 10px/1.2 system-ui; letter-spacing: .08em; text-transform: uppercase; }
+.casual-finish .result-score b { font-size: clamp(32px, 8vh, 60px); }
+.casual-finish .result-score span { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+.casual-finish .result-score { min-width: 0; }
+.result-highlight {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--cream);
+  background: var(--ink);
+  border-radius: 7px;
+  font-size: clamp(12px, 2.7vh, 16px);
+  font-weight: 750;
+}
+.result-highlight strong { font-size: 1.18em; font-variant-numeric: tabular-nums; }
+dialog[data-panel="results"]:has(.casual-finish) > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .result-stats { display: flex; flex-wrap: wrap; gap: 3px 10px; margin: 0; }
 .result-stats div { display: flex; align-items: baseline; gap: 5px; font-size: clamp(12px, 1.9vh, 15px); }
 .result-stats div + div { border-left: 1px solid #d1c6ad; padding-left: 8px; }
@@ -649,6 +705,9 @@ dialog[data-panel=tutorial] { width: min(620px, 94vw); }
 #lesson-key.now kbd { background: #bae8b4; }
 #coach[data-state="retry"] .lesson-card { border-top: 6px solid #bd5933; }
 #coach[data-state="success"] .lesson-card { border-top: 6px solid #318f85; }
+dialog[data-panel="first-return"] { width: min(385px, 92vw); border-top: 7px solid #318f85; }
+dialog[data-panel="first-return"] #options { gap: 13px; }
+dialog[data-panel="first-return"] button { min-height: 44px; }
 @media (max-width: 575px) {
   .solo-gallery .solo-card strong { padding-inline: 6px; }
   .solo-card span { padding-inline: 6px; }
@@ -1498,6 +1557,8 @@ dialog[data-panel=rally-menu] { width: min(480px, 92vw); }
   paint-order: stroke fill;
   text-shadow: 0 .055em var(--ink);
 }
+#rally-countdown[data-step="Ready"] { width: auto; aspect-ratio: auto; padding: 9px 19px; border-radius: 13px; rotate: -4deg; }
+#rally-countdown[data-step="Ready"] #rally-count { font-size: clamp(24px, 7dvh, 42px); }
 .match-totals { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 5px; }
 .match-totals div, .match-totals div + div {
   min-width: 0;
@@ -1732,7 +1793,7 @@ dialog[data-panel=chaos] p { margin: 0; font-size: 14px; }
   justify-items: start;
   gap: 0 4px;
 }
-.quick-finish .result-score canvas { grid-row: span 2; width: 100%; height: auto; align-self: center; }
+.quick-finish .result-score canvas { grid-row: span 3; width: 100%; height: auto; align-self: center; }
 .quick-finish .result-score span { max-width: 100%; }
 
 /* The details button and claim button are siblings inside one card. */
@@ -1952,7 +2013,7 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 .touch-device #menu { left: calc(10px + var(--safe-l)); }
 .touch-device #skip-lesson { left: calc(98px + var(--safe-l)); }
 .touch-device :is(#free-play-label, #practice-hud, #chaos-warning) { right: calc(10px + var(--safe-r)); }
-.touch-device .scoreboard { top: calc(8px + var(--safe-t) + 20px * var(--reveal)); }
+.touch-device .scoreboard { top: calc(8px + var(--safe-t)); }
 .touch-device #free-play-label { right: auto; left: 50%; translate: -50% 0; }
 .touch-match .lesson-card {
   top: calc(8px + var(--safe-t));
@@ -1967,7 +2028,7 @@ dialog[data-panel=power-ups] { width: min(620px, 92vw); }
 .touch-match #lesson-key.now { color: #165339; }
 .touch-help, .rotate-hint { margin: 0; font-size: 14px; line-height: 1.45; }
 .rotate-hint { grid-column: 1 / -1; }
-.settings-tabs.has-touch-settings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.settings-tabs.has-touch-settings { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .settings-tabs.has-touch-settings button { font-size: clamp(12px, 2.3vw, 15px); }
 .touch-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 13px; }
 .touch-choices button { min-width: 0; padding: 7px; font-size: 14px; }

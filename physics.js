@@ -184,6 +184,14 @@ export class Game {
     this.server = 0;
     this.round();
   }
+  prepareQuickOpening() {
+    const opponent = this.players[1];
+    for (const part of opponent.parts) Body.translate(part, { x: -171, y: 0 });
+    const { x, y } = opponent.limbs[0].position;
+    this.serveFeed = { x: x - 27, y: y - 25 };
+    Body.setPosition(this.ball, this.serveFeed);
+    this.quickOpening = "ready";
+  }
   round() {
     const world = this.engine.world;
     for (const obj of [
@@ -202,6 +210,7 @@ export class Game {
     this.chaosElapsed = 0;
     this.springUsed = [false, false];
     this.trainingReturn = false;
+    this.quickOpening = null;
     this.lastTouch = this.pending = this.hit = this.netHit = this.landing = null;
     this.rally = 0;
     this.rallyReturns = [0, 0];
@@ -318,8 +327,9 @@ export class Game {
       Body.setAngularVelocity(part, -0.18 * loser.dir);
     }
     this.phase = this.score[this.server] >= this.target ? "won" : "point";
-    this.timer = T.pointDelayMs;
+    this.timer = this.pointDelay;
   }
+  get pointDelay() { return this.mode === "quick" ? 1100 : T.pointDelayMs; }
   contact(p, type, outgoing = this.ball.velocity, point = this.ball.position, spike = false, powerBoosted = false) {
     const time = this.engine.timing.timestamp;
     if ((type === "tap" || type === "save") && time - this.lastTapAt[p.i] <= 85) return;
@@ -433,9 +443,15 @@ export class Game {
       }
       p.cool = Math.max(0, p.cool - T.dt);
       p.charge = Math.max(0, p.charge - T.dt);
+      if (p.dive > 0 && p.dive <= T.dt) p.recoveredAt = this.engine.timing.timestamp;
       p.dive = Math.max(0, p.dive - T.dt);
       const landed = p.parts.some((b) => b.bounds.max.y >= T.floor - 2);
       p.ground = landed ? T.groundGraceMs : Math.max(0, p.ground - T.dt);
+      if (landed && !p.wasGrounded && p.jumpedAt !== undefined && v.y >= 0) {
+        p.landedAt = this.engine.timing.timestamp;
+        p.jumpedAt = undefined;
+      }
+      p.wasGrounded = landed;
       const repeatJump = a.jumpHeld && landed && v.y >= 0;
       if ((a.jump || repeatJump) && (p.ground > 0 || p.airJump)) {
         if (!p.ground) {
@@ -444,6 +460,7 @@ export class Game {
           this.onSound("expire");
         }
         p.dive = p.ground = 0;
+        p.jumpedAt = this.engine.timing.timestamp;
         const spring = this.phase === "live" && this.modifier === 1 && !this.springUsed[i];
         if (spring) this.springUsed[i] = true;
         for (const part of p.parts)
@@ -512,6 +529,17 @@ export class Game {
     if (this.phase === "serve") {
       if ((this.timer -= T.dt) <= 0) {
         this.phase = "live";
+        if (this.quickOpening === "ready") {
+          // The opponent opens with a soft shot from the front of their court.
+          const opponent = this.players[1];
+          const head = opponent.limbs[0];
+          const point = { x: head.position.x - 11, y: head.position.y - 10 };
+          Body.setPosition(this.ball, { x: point.x - 16, y: point.y - 15 });
+          const outgoing = { x: -4.25, y: -5.15 };
+          Body.setVelocity(this.ball, outgoing);
+          this.contact(opponent, "tap", outgoing, point);
+          this.quickOpening = "incoming";
+        }
       } else {
         Body.setPosition(this.ball, this.serveFeed);
         Body.setVelocity(this.ball, { x: 0, y: 0 });
@@ -549,6 +577,8 @@ export class Game {
     }
     const from = this.ball.position.x;
     Engine.update(this.engine, T.dt);
+    if (this.quickOpening === "incoming" && (this.lastTouch === 0 || this.phase !== "live"))
+      this.quickOpening = null;
     if (this.phase === "live") {
       this.crossing(from, this.ball.position.x);
       // A drive sent back into our half by the net cannot earn credit on a later rebound.

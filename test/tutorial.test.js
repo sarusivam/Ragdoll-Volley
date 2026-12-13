@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "../physics.js";
+import { Game, T } from "../physics.js";
 import { Tutorial, lessons } from "../tutorial.js";
 
 test("tutorial requires movement, both diving saves and timed power contact", () => {
@@ -73,6 +73,45 @@ test("the playable opening retries and advances only after a resolved real retur
   for (let i = 0; i < 300 && lesson.opening; i++) lesson.step({ move: i < 32 ? 1 : 0 });
   assert.equal(lesson.opening, null);
   assert.equal(lesson.index, 2);
+});
+
+test("a first visit waits for the match choice and can continue into practice", () => {
+  const game = new Game(undefined, "tutorial");
+  const lesson = new Tutorial(game, true, false, true);
+  for (let i = 0; i < 360 && lesson.state !== "choice"; i++)
+    lesson.step({ move: i < 32 ? 1 : 0, power: true });
+  assert.equal(lesson.state, "choice");
+  assert.equal(game.hit?.side, 0);
+  assert.equal(game.hit?.type, "tap");
+  assert.deepEqual(game.score, [0, 0]);
+  lesson.continueLessons();
+  assert.equal(lesson.opening, null);
+  assert.equal(lesson.index, 2);
+  assert.equal(lesson.state, "ready");
+});
+
+test("the first Quick Match lob clears the net and offers a credited diving save", () => {
+  const game = new Game(undefined, "quick");
+  game.prepareQuickOpening();
+  game.timer = T.dt;
+  game.step([{ move: 0 }, { move: 0 }]);
+  assert.equal(game.lastTouch, 1);
+  assert.equal(game.quickOpening, "incoming");
+
+  const launch = game.hit.time;
+  let dived = false;
+  for (let i = 0; i < 160 && game.quickOpening; i++) {
+    const dive = !dived && game.engine.timing.timestamp - launch >= 875;
+    if (dive) dived = true;
+    game.step([{ move: 0, dive }, { move: 0 }]);
+  }
+  assert.equal(game.quickOpening, null);
+  assert.equal(game.netHit, null);
+  assert.equal(game.hit?.type, "save");
+  assert.equal(game.sideStats[0].saves, 1);
+  game.round();
+  assert.equal(game.quickOpening, null);
+  assert.equal(game.phase, "serve");
 });
 
 test("touch tutorial accepts a dive release with no held movement in both directions", () => {

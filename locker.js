@@ -85,6 +85,21 @@ export const playerName = i => duo[i].name.trim() || "Player " + (i + 1);
 function remember() {
   return save("volley-duo", duo.map(p => ({ name: p.name, kit: p.kit.name, skin: p.skin, hair: p.hair })));
 }
+export function nameField(side, onEdit) {
+  const profile = duo[side];
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.maxLength = 18;
+  input.value = profile.name;
+  input.placeholder = "Player " + (side + 1);
+  input.oninput = () => {
+    profile.name = input.value;
+    remember();
+    onEdit(playerName(side));
+  };
+  label.append(input.placeholder + " name", input);
+  return label;
+}
 function picture(draw, kit, side = 0) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 560;
@@ -174,18 +189,7 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
 
   function editProfile() {
     const profile = duo[side];
-    const label = document.createElement("label");
-    label.textContent = "Player " + (side + 1) + " Name";
-    const input = document.createElement("input");
-    input.maxLength = 18;
-    input.value = profile.name;
-    input.placeholder = "Player " + (side + 1);
-    input.oninput = () => {
-      profile.name = input.value;
-      player.textContent = playerName(side);
-      remember();
-    };
-    label.append(input);
+    const label = nameField(side, name => { player.textContent = name; });
     profileEditor.replaceChildren(label, appearancePickers(profile, refresh, "Player " + (side + 1)));
   }
 

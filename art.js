@@ -5,6 +5,7 @@ export function renderer(canvas, court = "beach") {
   const bg = document.createElement("canvas");
   bg.width = W * 2;
   bg.height = H * 2;
+  let moonEdges;
   let c = bg.getContext("2d");
   c.scale(2, 2);
   let paths;
@@ -237,7 +238,7 @@ export function renderer(canvas, court = "beach") {
     rect(0,0,W,H,dusk);
     for (let i=0;i<175;i++) {
       const r=.45+rnd()*1.05;
-      oval(rnd()*W,rnd()*269,r,r,"#e0dff0");
+      oval(3 + rnd() * (W - 6), rnd()*269, r, r, "#e0dff0");
     }
     c.save();
     c.translate(935,94);
@@ -251,6 +252,13 @@ export function renderer(canvas, court = "beach") {
     path("M0 269l98 -35 73 19 90 -48 68 33 95 -18 92 34 113 -51 83 43 91 -20 101 27 99 -46 117 48 80 -29v100H0Z","#62637e");
     path("M0 286Q150 227 321 273T663 268T979 255T1200 265V480H0Z","#9592a1");
     path("M0 334Q251 265 510 308T916 301T1200 293V480H0Z","#b9b4bc");
+    // Extend the edge colors during zoom-out before adding craters or court lines.
+    moonEdges = document.createElement("canvas");
+    moonEdges.width = 2;
+    moonEdges.height = bg.height;
+    const edges = moonEdges.getContext("2d");
+    edges.drawImage(bg, 0, 0, 1, bg.height, 0, 0, 1, bg.height);
+    edges.drawImage(bg, bg.width - 1, 0, 1, bg.height, 1, 0, 1, bg.height);
     for(let i=0;i<68;i++){
       const x=rnd()*W,y=289+rnd()*190,r=2+rnd()*(y-250)*.12;
       oval(x,y+1,r,r*.21,"#d5cfd0"); oval(x,y,r,r*.2,"#95939f");
@@ -358,7 +366,7 @@ export function renderer(canvas, court = "beach") {
         rect(-14,-10,28,4,ink); rect(-14,1,28,4,ink); break;
     }
   }
-  function person(p, shadow = true, showCharge = true) {
+  function person(p, shadow = true, showCharge = true, pose = null) {
     const warm = !p.i,
       shirt = p.kit?.shirt ?? (warm ? "#ec7650" : "#369e9c"),
       shorts = p.kit?.shorts ?? (warm ? "#894b41" : "#265f67"),
@@ -366,11 +374,16 @@ export function renderer(canvas, court = "beach") {
       hair = p.kit?.hair ?? (warm ? "#553d30" : "#3c3831"),
       edge = "#153847",
       d = p.dir;
-    const body = (b, fn) => {
+    const body = (b, fn, tilt = 0) => {
       c.save();
       c.translate(b.position.x, b.position.y);
       c.rotate(b.angle);
       c.scale(d * p.size, p.size);
+      if (tilt) {
+        c.translate(0, -12);
+        c.rotate(tilt);
+        c.translate(0, 12);
+      }
       fn();
       c.restore();
     };
@@ -383,7 +396,7 @@ export function renderer(canvas, court = "beach") {
       c.lineWidth = 1.7;
       c.stroke();
     };
-    if (shadow) oval(p.torso.position.x, 424, 32, 4, "#19354242");
+    if (shadow) oval(p.torso.position.x, 424, p.dive ? 43 : 32, 4, "#19354242");
     if (showCharge && p.charge) {
       c.shadowColor = "#fff890";
       c.shadowBlur = 16;
@@ -397,7 +410,7 @@ export function renderer(canvas, court = "beach") {
           if (p.kit) rect(-6, -7, 12, 2, p.kit.trim);
           shape(-6, 12, 19, 8, 4, skin);
         } else oval(0, 14, 6, 7, skin);
-      });
+      }, pose?.[k]);
     body(p.torso, () => {
       shape(-15, -22, 30, 44, 7, shirt);
       if (p.kit) jerseyPrint(p.kit);
@@ -473,14 +486,15 @@ export function renderer(canvas, court = "beach") {
     c.restore();
   }
   const team = ["#ff792e", "#329dff"];
-  function playerCues(p, y) {
+  function playerCues(p, y, showSide) {
     const effects = [];
     if (p.growthMs > 0) effects.push(["growth", p.growthMs]);
     if (p.airJump) effects.push(["jump"]);
     if (p.speedMs > 0) effects.push(["speed", p.speedMs]);
     if (p.powerBoost) effects.push(["power"]);
 
-    const width = 35 + effects.length * 43;
+    const start = showSide ? 61 : 35;
+    const width = start + effects.length * 43;
     const x = Math.max(p.i ? 610 : 8, Math.min((p.i ? 1192 : 590) - width, p.torso.position.x - width / 2));
     c.save();
     c.translate(x, y - 14);
@@ -496,9 +510,16 @@ export function renderer(canvas, court = "beach") {
     rect(21, 8, 8, 13, "#596c79");
     const ready = Math.max(0, 1 - p.cool / T.cooldown);
     rect(21, 21 - 13 * ready, 8, 13 * ready, p.charge ? "#ffdc49" : team[p.i]);
+    if (showSide) {
+      rect(35, 6, 20, 17, p.i ? "#a8def1" : "#ffc47f");
+      c.fillStyle = ink;
+      c.font = "900 12px system-ui";
+      c.textAlign = "center";
+      c.fillText(p.i ? "P2" : "P1", 45, 19);
+    }
 
     effects.forEach(([type, remaining], i) => {
-      const left = 35 + i * 43;
+      const left = start + i * 43;
       rect(left, 5, 1, 19, "#ffffff40");
       badge(type, left + (remaining ? 20 : 14), 12, .42);
       if (remaining) {
@@ -516,6 +537,30 @@ export function renderer(canvas, court = "beach") {
   const isPower = hit => hit?.type === "power" || hit?.type === "perfect";
   const limit = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
   const ink = "#102b39", cream = "#fff3d6";
+  function drawAthlete(p, now, reduced, active) {
+    let pose;
+    if (active && p.dive) {
+      const reach = p.facing * p.dir;
+      pose = [0, -.16 * reach, -.28 * reach, .18 * reach, -.14 * reach];
+      if (p.wasGrounded) {
+        c.save();
+        c.translate(p.torso.position.x, T.floor);
+        c.scale(p.facing, 1);
+        const length = reduced ? 22 : 15 + p.dive / 14;
+        path(`M-23 -2q-${length} 3 -${length + 13} 0m${length - 4} -5l-15 1`, null, surface.ink, 2);
+        c.restore();
+      }
+    } else if (active && p.jumpedAt !== undefined && !p.wasGrounded) {
+      pose = [0, .25, -.26, .22, -.3];
+    } else if (active && (now - p.landedAt < 140 || (p.wasGrounded && now - p.recoveredAt < 125))) {
+      pose = [0, .12, -.17, .24, -.25];
+      const x = p.torso.position.x;
+      const eventTime = Math.max(p.landedAt ?? -Infinity, p.recoveredAt ?? -Infinity);
+      const spread = reduced ? 0 : (now - eventTime) / 16;
+      path(`M${x - 20 - spread} 418l-9 -3m${49 + 2 * spread} 3l9 -3`, null, surface.light, 2.5);
+    }
+    person(p, true, true, pose);
+  }
 
   function drawContact(g, now, reduced) {
     const hit = g.hit;
@@ -584,43 +629,40 @@ export function renderer(canvas, court = "beach") {
     const behind = hitX - direction * offset;
     const alongside = behind < 63 || behind > width - 63 ? hitX + direction * offset : behind;
     const x = limit(alongside, 63, width - 63);
-    const y = limit(hitY - 25, safeTop / scale + 23, height - 51);
+    const y = limit(hitY - 25, safeTop / scale + 23, height - 66);
     const entry = reduced ? 1 : Math.min(1, age / 58);
-    const fade = reduced ? 1 : Math.min(1, (420 - age) / 115);
+    const fade = reduced ? 1 : Math.min(1, (420 - age) / 92);
     const color = team[hit.side];
 
     c.save();
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.translate(x - (power ? direction * 10 : 0) * (1 - entry), y + (power ? 0 : 8) * (1 - entry));
-    if (power) c.rotate(-direction * .11);
+    if (power && !reduced) c.rotate(-direction * .11);
     c.scale(.88 + .12 * entry, .88 + .12 * entry);
     c.globalAlpha = fade;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineJoin = "round";
     c.strokeStyle = ink;
-    if (power) {
+    if (hit.type === "perfect") {
+      path("M-61 0L-49 -16 44 -16 61 0 49 16 -44 16Z", "#ffdb65", ink, 2.6);
+      path("M-51 0l4 -5 4 5 -4 5ZM43 0l4 -5 4 5 -4 5Z", cream, ink, 1);
+      c.font = "italic 950 20px system-ui";
+      c.fillStyle = ink;
+      c.fillText("PERFECT", 0, 0);
+    } else if (power) {
       path("M-55 8L54 4 35 14 -52 17 -43 14 -58 14Z", color, ink, 2.4);
       c.font = "italic 1000 29px system-ui";
       c.fillStyle = cream;
       c.lineWidth = 4;
       c.strokeText("POWER", 0, -4);
       c.fillText("POWER", 0, -4);
-      if (hit.type === "perfect") {
-        c.font = "900 10px system-ui";
-        c.lineWidth = 2.7;
-        c.fillStyle = "#ffdc63";
-        const detail = "PERFECT";
-        c.strokeText(detail, 0, 23);
-        c.fillText(detail, 0, 23);
-      }
     } else {
-      path("M-34 11Q-3 25 33 11Q16 23 -1 23Q-20 22 -34 11Z", color, ink, 2);
-      c.font = "1000 27px system-ui";
+      path("M-35 -9Q-35 -14 -27 -14H29Q36 -14 36 -7V5Q36 13 28 13H-27Q-35 13 -35 5ZM-27 19Q1 28 29 17", "#14574e", ink, 2);
+      c.font = "italic 950 21px system-ui";
       c.fillStyle = cream;
       c.lineWidth = 4;
-      c.strokeText("SAVE", 0, -3);
-      c.fillText("SAVE", 0, -3);
+      c.fillText("SAVE", 0, -1);
     }
     c.restore();
   }
@@ -722,8 +764,7 @@ export function renderer(canvas, court = "beach") {
       c.fillStyle = color;
       c.font = "800 18px system-ui";
       c.textAlign = "center";
-      const cue = lesson.touch ? "TAP POWER" : "TAP SPACE";
-      c.fillText(now ? cue : "WAIT", 118, 6);
+      c.fillText(now ? "NOW" : "WAIT", 118, 6);
     }
     if (index < 2 && !ok) {
       c.translate(0,-57 + 5*pulse);
@@ -754,8 +795,8 @@ export function renderer(canvas, court = "beach") {
     const shake = !reduced && g.prefs.shake && g.mode !== "demo" && isPower(g.hit) && now-g.hit.time < 105;
     // Reserve the HUD in screen pixels, including at the apex of a long lob.
     const touchLayout = canvas.parentElement.classList.contains("touch-match");
-    const hudTop = touchLayout && tutorial ? 104 : 78;
-    const safeTop = Math.max(hudTop * scale, h * .115, (69 + (touchLayout ? 64 : 111) * scoreboardReveal) * scale);
+    const hudTop = tutorial ? touchLayout ? 108 : 154 : g.quickOpening === "incoming" ? 91 : 71;
+    const safeTop = Math.max(hudTop * scale, h * .115, (67 + 30 * scoreboardReveal) * scale);
     const zoom = Math.min(w / W, (h-safeTop) / Math.max(1,H-g.ball.position.y+28));
     const left = (w - W * zoom) / 2;
     const top = h - H * zoom;
@@ -770,9 +811,17 @@ export function renderer(canvas, court = "beach") {
         c.restore();
       }
       rect(0, top + 300 * zoom, w, 180 * zoom, court === "rain" ? "#557b75" : "#3c5774");
-    } else if (left > 0) c.drawImage(bg, 0, top, w, H * zoom);
+    } else if (left > 0 && !moonEdges) c.drawImage(bg, 0, top, w, H * zoom);
     c.setTransform(zoom, 0, 0, zoom, left, top);
     if (shake) c.translate(Math.sin(now*.1)*3, Math.cos(now*.15)*2);
+    if (moonEdges) {
+      const margin = left / zoom + 4;
+      c.save();
+      c.imageSmoothingEnabled = false;
+      c.drawImage(moonEdges, 0, 0, 1, moonEdges.height, -margin, 0, margin + 2, H);
+      c.drawImage(moonEdges, 1, 0, 1, moonEdges.height, W - 2, 0, margin + 2, H);
+      c.restore();
+    }
     c.drawImage(bg, 0, 0, W, H);
     if (!reduced && court === "rain") {
       c.strokeStyle = "#d4f7ff46";
@@ -826,11 +875,12 @@ export function renderer(canvas, court = "beach") {
         // Keep the small demo athlete from showing through the foreground portrait.
         c.globalAlpha = .26 * Math.min(1, Math.abs(p.torso.position.x - 305) / 130);
       }
-      person(p, true, g.mode !== "demo");
+      if (g.mode === "demo") person(p, true, false);
+      else drawAthlete(p, now, reduced, playing);
       if (g.mode === "demo") c.globalAlpha = .26;
       if (g.phase === "live" && !tutorial && g.mode !== "demo") {
         const cueY = Math.min(455, H - 32 * scale / zoom);
-        playerCues(p, cueY);
+        playerCues(p, cueY, g.mode === "local");
 
       }
     });
@@ -840,15 +890,19 @@ export function renderer(canvas, court = "beach") {
     if (g.phase !== "feed" && (!tutorial || tutorial.opening || tutorial.index >= 3 || (tutorial.touch && tutorial.index === 2))) {
       c.save();
       if (g.mode === "demo") c.globalAlpha = .3;
-      drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle);
+      drawBall(g.ball.position.x, g.ball.position.y, g.ball.angle, g.mode !== "demo");
       c.restore();
     }
 
   }
-  function drawBall(x, y, angle) {
+  function drawBall(x, y, angle, live = false) {
     c.save();
     c.translate(x, y);
     c.rotate(angle - 0.4);
+    if (live) {
+      oval(0, 0, 26, 26, "#fff9e7");
+      oval(0, 0, 24, 24, "#102b39");
+    }
     oval(0, 0, 22, 22, "#fff2ce");
     c.save();
     c.beginPath();
