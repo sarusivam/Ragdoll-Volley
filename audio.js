@@ -77,7 +77,7 @@ export function courtAudio() {
     const t = ctx.currentTime;
     if (event === "countdown") {
       const pitch = 410 + (3 - count) * 48;
-      tone(t, pitch, pitch * .72, .08, .105, "triangle", .004);
+      tone(t, pitch, pitch * .72, .08, .21, "triangle", .004);
     } else if (event === "matchStart") {
       [392, 523, 659].forEach((pitch, i) =>
         tone(t + i * .045, pitch, pitch, .18, .15, "triangle", .004));
