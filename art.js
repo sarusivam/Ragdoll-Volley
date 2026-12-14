@@ -462,10 +462,10 @@ export function renderer(canvas, court = "beach") {
     c.shadowBlur = 0;
   }
   const badges = {
-    growth: { color: "#ffc17d" },
-    jump: { color: "#95dce7" },
-    speed: { color: "#ff9e93" },
-    power: { color: "#edc29c" },
+    growth: { color: "#ffc17d", glow: "#ed9239" },
+    jump: { color: "#95dce7", glow: "#50cbe3" },
+    speed: { color: "#ff9e93", glow: "#ff776e" },
+    power: { color: "#edc29c", glow: "#dc9d62" },
   };
   function badge(type, x, y, size, tilt = 0) {
     c.save();
@@ -857,10 +857,22 @@ export function renderer(canvas, court = "beach") {
     drawNet();
     const playing = g.phase === "live" || g.phase === "serve";
     if (playing && g.pickup) {
-      const sway = reduced ? 0 : Math.sin(g.engine.timing.timestamp / 370);
+      const { type, x, y, remainingMs } = g.pickup;
+      const sway = reduced ? 0 : Math.sin(now / 370);
+      const centerY = y + 1.8 * sway;
+      const radius = 42;
+      const glow = badges[type].glow;
+      const halo = c.createRadialGradient(x, centerY, 12, x, centerY, radius);
+      halo.addColorStop(0, glow + "df");
+      halo.addColorStop(.40, glow + "b0");
+      halo.addColorStop(.66, glow + "72");
+      halo.addColorStop(.85, glow + "26");
+      halo.addColorStop(1, glow + "00");
       c.save();
-      c.globalAlpha = Math.max(.5, Math.min(1, g.pickup.remainingMs / T.pickupFadeMs));
-      badge(g.pickup.type, g.pickup.x, g.pickup.y + 1.8 * sway, 1, 0.06 * sway);
+      c.globalAlpha = Math.max(.5, Math.min(1, remainingMs / T.pickupFadeMs));
+      c.fillStyle = halo;
+      c.fillRect(x - radius, centerY - radius, radius * 2, radius * 2);
+      badge(type, x, centerY, 1, .06 * sway);
       c.restore();
     }
     c.save();
