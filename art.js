@@ -390,7 +390,7 @@ export function renderer(canvas, court = "beach") {
         rect(-14,-10,28,4,ink); rect(-14,1,28,4,ink); break;
     }
   }
-  function person(p, shadow = true, showCharge = true, armLift = 0) {
+  function person(p, shadow = true, showCharge = true) {
     const warm = !p.i,
       shirt = p.kit?.shirt ?? (warm ? "#ec7650" : "#369e9c"),
       shorts = p.kit?.shorts ?? (warm ? "#894b41" : "#265f67"),
@@ -419,12 +419,6 @@ export function renderer(canvas, court = "beach") {
     for (const k of [3, 4, 1, 2])
       body(p.limbs[k], () => {
         const leg = k > 2;
-        if (!leg && armLift) {
-          // Swing the artwork around the same shoulder pivot as the limb joint.
-          c.translate(0, -14);
-          c.rotate(k === 1 ? 1.2 * armLift ** 1.4 : -1.05 * armLift);
-          c.translate(0, 14);
-        }
         shape(-6, -17, 12, 36, 6, skin);
         if (leg) {
           shape(-7, -18, 14, 15, 3, shorts);
@@ -889,13 +883,7 @@ export function renderer(canvas, court = "beach") {
         c.globalAlpha = .26 * Math.min(1, Math.abs(p.torso.position.x - 305) / 130);
       }
       if (playing && g.mode !== "demo") drawPowerFlame(p, g.hit, now, reduced);
-      let armLift = 0;
-      if (playing && !reduced && p.jumpStartedAt != null) {
-        const rise = Math.min(1, (now - p.jumpStartedAt) / 230);
-        const settle = Math.max(0, Math.min(1, (8 - p.torso.velocity.y) / 9));
-        armLift = rise * rise * (3 - 2 * rise) * settle;
-      }
-      person(p, true, g.mode !== "demo", armLift);
+      person(p, true, g.mode !== "demo");
       if (g.mode === "demo") c.globalAlpha = .26;
       if (g.phase === "live" && !tutorial && g.mode !== "demo") {
         const cueY = Math.min(455, H - 32 * scale / zoom);

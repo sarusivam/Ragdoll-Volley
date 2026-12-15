@@ -92,7 +92,6 @@ function athlete(world, i) {
     powerBoost: false,
     speedMs: 0,
     airJump: false,
-    jumpStartedAt: null,
     joints,
     dive: 0,
     charge: 0,
@@ -440,7 +439,6 @@ export class Game {
       p.dive = Math.max(0, p.dive - T.dt);
       const landed = p.parts.some((b) => b.bounds.max.y >= T.floor - 2);
       p.ground = landed ? T.groundGraceMs : Math.max(0, p.ground - T.dt);
-      if (landed && v.y >= 0) p.jumpStartedAt = null;
       const jumpOnLanding = a.jumpHeld && landed && v.y >= 0;
       if (jumpOnLanding || (a.jump && (p.ground > 0 || p.airJump))) {
         if (!p.ground) {
@@ -449,7 +447,6 @@ export class Game {
           this.onSound("expire");
         }
         p.dive = p.ground = 0;
-        p.jumpStartedAt ??= this.engine.timing.timestamp;
         const spring = this.phase === "live" && this.modifier === 1 && !this.springUsed[i];
         if (spring) this.springUsed[i] = true;
         for (const part of p.parts)
@@ -457,7 +454,6 @@ export class Game {
       }
       if (a.dive && !p.dive) {
         p.dive = T.diveMs;
-        p.jumpStartedAt = null;
         p.facing = (a.diveDirection ?? a.move) || p.dir;
         for (const part of p.parts)
           Body.setVelocity(part, {
