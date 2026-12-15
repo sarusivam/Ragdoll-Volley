@@ -388,14 +388,17 @@ export class Game {
     }
     const scoop = p.dive > 0;
     if (dy < 12 || scoop) {
+      const horizontalSpeed = clamp(
+        b.velocity.x * 0.55 + p.dir * (scoop ? 4 : 2) + part.velocity.x * 0.45,
+        -13,
+        13,
+      );
+      // Only completed returns across the net advance the pace.
+      const pace = !scoop && this.rally >= 6
+        ? 1 + 0.02 * Math.min(3, Math.floor((this.rally - 4) / 2))
+        : 1;
       const outgoing = {
-        x: clamp(
-          b.velocity.x * 0.55 +
-            p.dir * (scoop ? 4 : 2) +
-            part.velocity.x * 0.45,
-          -13,
-          13,
-        ),
+        x: horizontalSpeed * pace,
         y: Math.min(b.velocity.y, -(scoop ? T.scoopLift : T.normalLift)),
       };
       this.contact(p, scoop ? "save" : "tap", outgoing, point);

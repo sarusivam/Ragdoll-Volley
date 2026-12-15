@@ -28,6 +28,41 @@ test("normal body contact returns a descending serve", () => {
   }
   assert.fail("no return");
 });
+test("long rallies gradually speed up only the horizontal component of normal returns", () => {
+  const g = live();
+  const hit = (player, { dive = 0, charge = 0 } = {}) => {
+    player.dive = dive;
+    player.charge = charge;
+    g.boostedThisStep = false;
+    g.engine.timing.timestamp += 100;
+    Body.setPosition(g.ball, {
+      x: player.torso.position.x + player.dir * 9,
+      y: player.torso.position.y - 22,
+    });
+    Body.setVelocity(g.ball, { x: player.dir * 5, y: 4 });
+    g.touch(player, player.torso);
+    return { ...g.ball.velocity };
+  };
+  const ordinary = hit(g.players[0]);
+  const save = hit(g.players[0], { dive: T.diveMs });
+  const power = hit(g.players[0], { charge: T.powerMs });
+
+  for (let returns = 0; returns <= 14; returns++) {
+    const player = g.players[returns % 2];
+    const outgoing = hit(player);
+    const gain = returns < 6 ? 1 : returns < 8 ? 1.02 : returns < 10 ? 1.04 : 1.06;
+    assert.ok(Math.abs(outgoing.x - player.dir * ordinary.x * gain) < 1e-9);
+    assert.equal(outgoing.y, ordinary.y);
+    g.crossing(600 - player.dir, 600 + player.dir);
+    assert.equal(g.rally, returns + 1);
+  }
+
+  assert.deepEqual(hit(g.players[0], { dive: T.diveMs }), save);
+  assert.deepEqual(hit(g.players[0], { charge: T.powerMs }), power);
+  g.round();
+  assert.equal(g.rally, 0);
+  assert.deepEqual(hit(g.players[0]), ordinary);
+});
 test("one charged contact across overlapping bodies", () => {
   const g = live(),
     p = g.players[0],

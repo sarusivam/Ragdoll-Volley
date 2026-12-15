@@ -6,7 +6,7 @@ Ragdoll Volley is a browser volleyball game for one player or two people sharing
 
 ## Run and verify
 
-Use Node.js 22. The static build uses JavaScript ES modules, Vite 6, Matter.js 0.20.0, Canvas 2D, HTML dialogs and Web Audio. Artwork and audio are generated locally.
+Use Node.js 22. The static build uses JavaScript ES modules, Vite 6, Matter.js 0.20.0, Canvas 2D, HTML dialogs and Web Audio. The game generates artwork and synthesized audio locally and bundles an MP3 for the point-scored cue.
 
 | Command | Purpose |
 | --- | --- |
@@ -103,6 +103,7 @@ The initial controller verification captures show the earlier pad artwork. [Solo
 | Movement | Speed 5.8, jump 15.5, dive 11, dive duration 460 ms, ground grace 90 ms |
 | Ball | Gravity 1.2, ball gravity factor 0.55, bounce 0.87, drag 0.0015, speed cap 21 |
 | Returns | Normal lift 10.8, scoop lift 12, power speed 17 |
+| Rally pace | Ordinary returns gain 2% horizontal speed after six credited returns, 4% after eight and 6% after ten. Each serve resets the ramp |
 | Power | 200 ms activation window, 740 ms cooldown, 80 ms perfect feedback threshold |
 | Match | 850 ms serve delay, 1650 ms point celebration |
 | Pickups | 1.2× growth for 6000 ms, 1.45× speed for 4000 ms, one extra jump, +25% speed on the next connected power shot, 8000 ms sticker life, 2200 ms respawn delay |

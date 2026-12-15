@@ -1,6 +1,8 @@
-// All sounds are synthesized locally once the browser receives a user gesture.
+const pointSoundUrl = new URL("./assets/point-scored.mp3", import.meta.url);
+
 export function courtAudio() {
   let ctx, output, noise, breeze, windGain;
+  let pointBuffer, pointGain;
   const voices = new Set();
   let volume = 1;
   let lastTing = -Infinity;
@@ -18,6 +20,17 @@ export function courtAudio() {
       output = ctx.createGain();
       output.gain.value = 0.55 * volume;
       output.connect(ctx.destination);
+      pointGain = ctx.createGain();
+      pointGain.gain.value = 0.65;
+      pointGain.connect(output);
+      fetch(pointSoundUrl)
+        .then(response => {
+          if (!response.ok) throw new Error("Point sound failed to load");
+          return response.arrayBuffer();
+        })
+        .then(data => ctx.decodeAudioData(data))
+        .then(buffer => { pointBuffer = buffer; })
+        .catch(() => {});
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -38,9 +51,16 @@ export function courtAudio() {
     breeze.frequency.setTargetAtTime(580 + strength * 1650, ctx.currentTime, 0.055);
     windGain.gain.setTargetAtTime(strength * 0.24 + (rain ? .035 : 0), ctx.currentTime, 0.065);
   }
+  function trackVoice(source, disconnect) {
+    voices.add(source);
+    source.onended = () => {
+      voices.delete(source);
+      source.disconnect();
+      disconnect?.();
+    };
+  }
   function voice(source, filter, time, duration, attack, volume) {
     if (voices.size >= 64) return;
-    voices.add(source);
     const envelope = ctx.createGain();
     envelope.gain.setValueAtTime(0.0001, time);
     envelope.gain.exponentialRampToValueAtTime(volume, time + attack);
@@ -48,14 +68,12 @@ export function courtAudio() {
     if (filter) source.connect(filter).connect(envelope);
     else source.connect(envelope);
     envelope.connect(output);
-    source.start(time);
-    source.stop(time + duration);
-    source.onended = () => {
-      voices.delete(source);
-      source.disconnect();
+    trackVoice(source, () => {
       filter?.disconnect();
       envelope.disconnect();
-    };
+    });
+    source.start(time);
+    source.stop(time + duration);
   }
   function tone(time, start, end, duration, volume, type = "sine", attack = 0.006) {
     const osc = ctx.createOscillator();
@@ -75,7 +93,14 @@ export function courtAudio() {
   function play(event, count) {
     if (ctx?.state !== "running" || volume === 0) return;
     const t = ctx.currentTime;
-    if (event === "countdown") {
+    if (event === "point") {
+      if (!pointBuffer || voices.size >= 64) return;
+      const source = ctx.createBufferSource();
+      source.buffer = pointBuffer;
+      source.connect(pointGain);
+      trackVoice(source);
+      source.start(t);
+    } else if (event === "countdown") {
       const pitch = 410 + (3 - count) * 48;
       tone(t, pitch, pitch * .72, .08, .21, "triangle", .004);
     } else if (event === "matchStart") {
