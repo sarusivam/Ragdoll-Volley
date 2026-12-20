@@ -639,6 +639,10 @@ export function renderer(canvas, court = "beach") {
     c.drawImage(pickupGlows.get(type), x - 42, y - 42, 84, 84);
   }
   const team = ["#ff792e", "#329dff"];
+  function playerJerseyColor(game, side) {
+    const shirt = game.players[side]?.kit?.shirt;
+    return /^#[0-9a-f]{6}$/i.test(shirt) ? shirt : team[side];
+  }
   function playerCues(p, y) {
     const effects = [];
     if (p.growthMs > 0) effects.push(["growth", p.growthMs]);
@@ -770,8 +774,7 @@ export function renderer(canvas, court = "beach") {
     const y = limit(hitY - 25, safeTop / scale + 23, height - 51);
     const entry = reduced ? 1 : Math.min(1, age / 58);
     const fade = reduced ? 1 : Math.min(1, (420 - age) / 115);
-    const shirt = g.players[hit.side]?.kit?.shirt;
-    const jerseyColor = /^#[0-9a-f]{6}$/i.test(shirt) ? shirt : team[hit.side];
+    const jerseyColor = playerJerseyColor(g, hit.side);
     const rgb = Number.parseInt(jerseyColor.slice(1), 16);
     const brightness = .2126 * (rgb >> 16) + .7152 * ((rgb >> 8) & 255) + .0722 * (rgb & 255);
     const outline = brightness < 100 ? "#f5ebce" : ink;
@@ -835,7 +838,7 @@ export function renderer(canvas, court = "beach") {
     city: { dust: "#e3b8a6", ink: "#674957", light: "#fff0df" },
   }[court];
 
-  function drawLanding(event, age, side, reduced) {
+  function drawLanding(event, age, color, reduced) {
     const duration = reduced ? 320 : 440;
     if (age < 0 || age >= duration) return;
     const t = reduced ? 0 : age / duration;
@@ -849,8 +852,9 @@ export function renderer(canvas, court = "beach") {
     c.globalAlpha = 1 - t;
     c.scale(1 + spread * .38, 1);
     const scuff = "M-37 2Q-24 -3 -17 -3L-12 -11 -5 -6 1 -17 8 -6 17 -12 23 -4Q29 -3 37 1Q19 6 1 5T-37 2Z";
-    path(scuff, surface.dust, surface.ink, 2);
-    path("M-15 1Q-3 4 16 0", null, team[side], 3);
+    path(scuff, surface.dust);
+    path(scuff, color + "b8", surface.ink, 2);
+    path("M-15 1Q-3 4 16 0", null, color, 3);
     path("M-30 3Q-12 12 19 7M-27 -3Q-21 -7 -16 -7M22 -6L32 -5", null, surface.light, 2.5);
     c.restore();
 
@@ -1010,7 +1014,7 @@ export function renderer(canvas, court = "beach") {
       path("M600 373H1090L1200 433H600Z", "#82cbc94a", "#fff7dc", 2);
       path("M697 389h60m75 21h89m81 -24h36", null, "#ffffff86", 2);
     }
-    if (g.landing) drawLanding(g.landing, now - g.landing.time, g.server, reduced);
+    if (g.landing) drawLanding(g.landing, now - g.landing.time, playerJerseyColor(g, g.server), reduced);
     if (g.mode !== "demo" && !tutorial && (g.phase === "serve" || g.phase === "live")) {
       const height = Math.max(0, T.floor - g.ball.position.y - g.ball.circleRadius);
       const depth = Math.min(1, height / 350);

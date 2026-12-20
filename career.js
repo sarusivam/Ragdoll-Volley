@@ -55,7 +55,7 @@ export function newId() {
 
 export const emptyRecord = () => ({ wins: 0, losses: 0, longest: 0, saves: 0, powered: 0, cups: 0 });
 export const emptyCareer = () => ({
-  version: 2, wallet: emptyRewards(), solo: {}, local: [emptyRecord(), emptyRecord()], unlocked: [], processed: [],
+  version: 2, coinBalanceReset: true, wallet: emptyRewards(), solo: {}, local: [emptyRecord(), emptyRecord()], unlocked: [], processed: [],
 });
 
 const count = value => Number.isSafeInteger(value) && value >= 0;
@@ -72,7 +72,9 @@ export function parseCareer(raw) {
         !Array.isArray(data.processed) || !data.processed.every(id => typeof id === "string" && /^[\w%:-]{1,120}$/.test(id)) ||
         (data.cup != null && !validateCup(data.cup))) return emptyCareer();
     if (Object.hasOwn(data, "quickRating")) data.quickRating = quickRating(data.quickRating);
-    return { ...data, version: 2, wallet: parseRewards(data.wallet, data.unlocked) };
+    const wallet = parseRewards(data.wallet, data.unlocked);
+    if (data.coinBalanceReset !== true) wallet.coins = 0;
+    return { ...data, version: 2, coinBalanceReset: true, wallet };
   } catch {
     return emptyCareer();
   }

@@ -155,7 +155,7 @@ Quick Match keeps Rematch, Change Court, and Home as the three actions. Quick Ma
 
 ## Daily Challenge and coin rewards
 
-The testing build displays unlimited coins and unlocks shop jerseys through the normal purchase flow at zero cost. The wallet continues to record earned coins and keeps test-unlocked jerseys in the browser save.
+When a browser opens a save from before the end of coin testing, the wallet begins at zero. The next career save records the reset together with any newly earned coins. Existing jersey unlocks, claims, and match records carry over.
 
 Progression offers one optional challenge per local calendar date. The rotation repeats Quick Match completion, five successful human diving saves, and ten qualifying returns in one rally, in that order, using the local date’s day number since January 1, 1970. Each date has a stable `daily:YYYY-MM-DD` ID.
 

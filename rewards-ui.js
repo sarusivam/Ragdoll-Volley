@@ -1,4 +1,4 @@
-import { challengeFor, claimReward, dailyId, rewards, unlimitedCoinsForTesting } from "./progression.js";
+import { challengeFor, claimReward, dailyId, rewards } from "./progression.js";
 import { achievementArt } from "./achievement-art.js";
 
 function node(tag, content, className) {
@@ -25,7 +25,7 @@ export function walletCounter(store) {
   const amount = node("b", "");
   const session = node("small", "", "wallet-session");
   const update = () => {
-    amount.textContent = unlimitedCoinsForTesting ? "∞ coins" : store.data.wallet.coins + " coins";
+    amount.textContent = store.data.wallet.coins + " coins";
     session.textContent = store.sessionOnly ? "Session only" : "";
   };
   root.append(coin(), amount, session);

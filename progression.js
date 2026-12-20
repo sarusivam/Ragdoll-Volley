@@ -2,7 +2,6 @@ import { purchasableKits, rewardKit } from "./jerseys.js";
 export { rewardKit } from "./jerseys.js";
 
 export const rewards = Object.freeze({ match: 10, win: 5, daily: 15, achievement: 10 });
-export const unlimitedCoinsForTesting = true;
 const goals = [
   { name: "Complete one Quick Match", target: 1, unit: "match", art: "firstWin", modes: "Quick Match", value: result => Number(result.mode === "quick") },
   { name: "Make five diving saves", target: 5, unit: "saves", art: "saveSpecialist", modes: "Quick Match, Classic, and solo cups", accumulates: true, value: result => result.sides[0].saves },
@@ -75,14 +74,13 @@ export function claimReward(career, id) {
   return { amount, next: { ...career, wallet: { ...wallet, coins: wallet.coins + amount, claims: [...wallet.claims, id] } } };
 }
 
-export function buyJersey(career, id = rewardKit.id, unlimited = false) {
+export function buyJersey(career, id = rewardKit.id) {
   const kit = purchasableKits.find(item => item.id === id);
   if (!kit) return { status: "unavailable" };
   const wallet = career.wallet;
   if (wallet.kits.includes(id)) return { status: "owned" };
-  const amount = unlimited ? 0 : kit.price;
-  if (wallet.coins < amount) return { status: "unaffordable" };
-  return { amount, next: { ...career, wallet: {
-    ...wallet, coins: wallet.coins - amount, kits: [...wallet.kits, id],
+  if (wallet.coins < kit.price) return { status: "unaffordable" };
+  return { amount: kit.price, next: { ...career, wallet: {
+    ...wallet, coins: wallet.coins - kit.price, kits: [...wallet.kits, id],
   } } };
 }
