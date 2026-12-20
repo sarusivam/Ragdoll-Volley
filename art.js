@@ -5,11 +5,49 @@ const sideMargin = 720;
 const sceneryWidth = W + 2 * sideMargin;
 const sceneryScale = 1.5;
 const courtOutline = "M0 433L110 372H1090L1200 433Z";
+const canvasSizes = new WeakMap();
+const starTileWidth = 400, starTileHeight = 269, starPadding = 2;
+const starTiles = new Map();
+
+function moonStarTile(column, row) {
+  const key = column + "," + row;
+  if (starTiles.has(key)) return starTiles.get(key);
+  const tile = document.createElement("canvas");
+  tile.width = (starTileWidth + 2 * starPadding) * sceneryScale;
+  tile.height = Math.ceil((starTileHeight + 2 * starPadding) * sceneryScale);
+  const pen = tile.getContext("2d");
+  pen.scale(sceneryScale, sceneryScale);
+  pen.fillStyle = "#e0dff0";
+  let seed = Math.imul(column, 73856093) ^ Math.imul(row, 19349663) ^ 47;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 58; i++) {
+    const radius = .45 + random() * 1.05;
+    pen.beginPath();
+    pen.arc(starPadding + random() * starTileWidth, starPadding + random() * starTileHeight,
+      radius, 0, Math.PI * 2);
+    pen.fill();
+  }
+  if (starTiles.size >= 96) starTiles.delete(starTiles.keys().next().value);
+  starTiles.set(key, tile);
+  return tile;
+}
+
 export function renderer(canvas, court = "beach") {
   const bg = document.createElement("canvas");
   bg.width = sceneryWidth * sceneryScale;
   bg.height = H * sceneryScale;
   let c = bg.getContext("2d");
+  function raster(width, height, paint) {
+    const layer = document.createElement("canvas");
+    layer.width = width * 3;
+    layer.height = height * 3;
+    const previous = c;
+    c = layer.getContext("2d");
+    c.scale(3, 3);
+    paint();
+    c = previous;
+    return layer;
+  }
   c.scale(sceneryScale, sceneryScale);
   c.translate(sideMargin, 0);
   let paths;
@@ -33,6 +71,22 @@ export function renderer(canvas, court = "beach") {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
   };
+  function drawMoonSky(left, top, right, bottom) {
+    const dusk = c.createLinearGradient(0, 0, 0, 330);
+    dusk.addColorStop(0, "#131b38");
+    dusk.addColorStop(1, "#525080");
+    rect(left, top, right - left, bottom - top, dusk);
+    // Sample the same world-space tiles as the camera reveals new sky.
+    for (let row = Math.floor((top - starPadding) / starTileHeight);
+      row <= Math.floor(Math.min(bottom + starPadding, 330) / starTileHeight); row++) {
+      for (let column = Math.floor((left - starPadding) / starTileWidth);
+        column <= Math.floor((right + starPadding) / starTileWidth); column++) {
+        const tile = moonStarTile(column, row);
+        c.drawImage(tile, column * starTileWidth - starPadding, row * starTileHeight - starPadding,
+          tile.width / sceneryScale, tile.height / sceneryScale);
+      }
+    }
+  }
   const horizonBand = (y, height, color) => rect(-sideMargin, y, sceneryWidth, height, color);
   const terrain = (left, contour, right, bottom, color) => {
     path(`M${-sideMargin} ${left + 12}Q-260 ${left + 12} 0 ${left}${contour}
@@ -47,6 +101,69 @@ export function renderer(canvas, court = "beach") {
   let seed = 47;
   const rnd = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  function rainforestTree(x, ground, scale, distant) {
+    c.save();
+    c.translate(x, ground);
+    c.scale(scale, scale);
+    const bark = distant ? "#406765" : "#263f3b";
+    const foliage = distant ? "#527e73" : "#205246";
+    const leaves = distant ? "#618c7d" : "#326e53";
+    path("M-30 0Q-12 -17 -10 -48L-8 -198H8L12 -50Q13 -19 34 0L12 -5 2 -13 -10 -5Z", bark);
+    path("M1 -62Q1 -97 7 -131L5 -181", null, distant ? "#527a73" : "#416254", 3);
+    path("M-3 -139Q-27 -163 -61 -178M5 -151Q30 -174 66 -187", null, bark, 8);
+    for (const [cx, cy, rx, ry] of [[-64,-184,47,24], [59,-191,51,26], [-27,-206,49,31], [22,-218,58,34], [4,-181,61,23]]) {
+      oval(cx, cy, rx, ry, foliage);
+      for (let i = 0; i < 13; i++) {
+        const angle = rnd() * Math.PI * 2;
+        const spread = .22 + rnd() * .63;
+        const size = 4 + rnd() * 8;
+        oval(cx + Math.cos(angle) * rx * spread, cy - 4 + Math.sin(angle) * ry * spread,
+          size * 1.65, size, i % 3 ? leaves : foliage);
+      }
+    }
+    if (!distant) {
+      path("M-64 -181Q-70 -149 -59 -121M55 -181Q61 -152 48 -123M29 -187Q34 -157 26 -143", null, "#56886a", 2.4);
+      path("M-61 -134q-12 -6 -13 -13q12 1 13 13M51 -140q11 -4 15 -13q-12 0 -15 13", "#78a777");
+    }
+    c.restore();
+  }
+  const forestTiles = new Map();
+  function drawRainforestSides(left, right) {
+    const width = 480, top = -120, bottom = 303;
+    for (let column = Math.floor(left / width); column <= Math.floor(right / width); column++) {
+      const start = column * width;
+      const end = start + width;
+      if (start >= 80 && end <= W - 80) continue;
+      let tile = forestTiles.get(column);
+      if (!tile) {
+        tile = document.createElement("canvas");
+        tile.width = width * sceneryScale;
+        tile.height = Math.round((bottom - top) * sceneryScale);
+        const target = c;
+        const previousSeed = seed;
+        c = tile.getContext("2d");
+        c.scale(sceneryScale, sceneryScale);
+        c.translate(-start, -top);
+        for (const [row, spacing, offset, minimum, range, distant] of [
+          [0, 97, 20, .58, .48, true],
+          [1, 153, 94, .89, .52, false],
+        ]) {
+          for (let i = Math.floor((start - offset - 185) / spacing);
+            i <= Math.ceil((end - offset + 185) / spacing); i++) {
+            seed = Math.imul(i, 73856093) ^ Math.imul(row + 1, 19349663);
+            const x = i * spacing + offset + (rnd() - .5) * 48;
+            if (x > -70 && x < W + 70) continue;
+            rainforestTree(x, 300 + rnd() * 16, minimum + rnd() * range, distant);
+          }
+        }
+        seed = previousSeed;
+        c = target;
+        if (forestTiles.size >= 24) forestTiles.delete(forestTiles.keys().next().value);
+        forestTiles.set(column, tile);
+      }
+      c.drawImage(tile, start, top, width, bottom - top);
+    }
+  }
   if (court === "beach") {
   const sky = c.createLinearGradient(0, 0, 0, 262);
   sky.addColorStop(0, "#75d8ec");
@@ -167,40 +284,9 @@ export function renderer(canvas, court = "beach") {
     horizonBand(0, H, sky);
     terrain(154, "Q102 100 222 178T427 167Q564 85 693 160T941 146Q1100 92 1200 151", 151, 315, "#426b6c");
     terrain(202, "Q120 129 240 206T463 208T752 196T1010 196Q1110 137 1200 185", 185, 327, "#315b59");
-    function rainforestTree(x, ground, scale, distant) {
-      c.save();
-      c.translate(x, ground);
-      c.scale(scale, scale);
-      const bark = distant ? "#406765" : "#263f3b";
-      const foliage = distant ? "#527e73" : "#205246";
-      const leaves = distant ? "#618c7d" : "#326e53";
-      path("M-30 0Q-12 -17 -10 -48L-8 -198H8L12 -50Q13 -19 34 0L12 -5 2 -13 -10 -5Z", bark);
-      path("M1 -62Q1 -97 7 -131L5 -181", null, distant ? "#527a73" : "#416254", 3);
-      path("M-3 -139Q-27 -163 -61 -178M5 -151Q30 -174 66 -187", null, bark, 8);
-      for (const [cx, cy, rx, ry] of [[-64,-184,47,24], [59,-191,51,26], [-27,-206,49,31], [22,-218,58,34], [4,-181,61,23]]) {
-        oval(cx, cy, rx, ry, foliage);
-        for (let i = 0; i < 13; i++) {
-          const angle = rnd() * Math.PI * 2;
-          const spread = .22 + rnd() * .63;
-          const size = 4 + rnd() * 8;
-          oval(cx + Math.cos(angle) * rx * spread, cy - 4 + Math.sin(angle) * ry * spread,
-            size * 1.65, size, i % 3 ? leaves : foliage);
-        }
-      }
-      if (!distant) {
-        path("M-64 -181Q-70 -149 -59 -121M55 -181Q61 -152 48 -123M29 -187Q34 -157 26 -143", null, "#56886a", 2.4);
-        path("M-61 -134q-12 -6 -13 -13q12 1 13 13M51 -140q11 -4 15 -13q-12 0 -15 13", "#78a777");
-      }
-      c.restore();
+    for (let i = 0; i < 15; i++) {
+      rainforestTree(i * 85 + rnd() * 29 - 22, 307, .51 + rnd() * .43, true);
     }
-    for (let i = 0; i < 13; i++) {
-      rainforestTree(i * 99 + rnd() * 29 - 22, 307, .47 + rnd() * .39, true);
-    }
-    const forestSeed = seed;
-    for (const edge of [-sideMargin, W]) {
-      for (let i = 0; i < 8; i++) rainforestTree(edge + i * 99 + rnd() * 29 - 12, 307, .47 + rnd() * .39, true);
-    }
-    seed = forestSeed;
     for (const [x, y, scale] of [[35,319,1.26],[164,308,.8],[273,300,.64],[926,302,.67],[1038,307,.9],[1173,320,1.25]]) {
       rainforestTree(x, y, scale, false);
     }
@@ -229,11 +315,18 @@ export function renderer(canvas, court = "beach") {
     for (let i = 0; i < 40; i++) oval(rnd()*W, rnd()*170, 1.3, 1.3, "#aaaed2");
     for (let i = 0; i < 52; i++) {
       const column = i < 38 ? i : i - 52;
-      const x = column * 52 - 10, top = 115 + rnd() * 166;
-      rect(x, top, 46, 328-top, i%2 ? "#182743" : "#253552");
-      rect(x+6, top-8, 27, 8, "#26334e");
-      for (let y = top + 12; y < 316; y += 18)
-        for (let col = 0; col < 3; col++) if (rnd() > .42) rect(x+7+col*12, y, 5, 6, rnd()>.6 ? "#ffcb81" : "#749cab");
+      const x = column * 52 - 10, top = 108 + rnd() * 154;
+      rect(x, top, 46, 328 - top, i % 2 ? "#182743" : "#253552");
+      rect(x + 6, top - 8, 27, 8, "#26334e");
+      for (let y = top + 8; y < 302; y += 15) {
+        for (let col = 0; col < 3; col++) {
+          const windowX = x + 6 + col * 13;
+          const lit = rnd() < .32;
+          rect(windowX, y, 9, 10, "#141d32");
+          rect(windowX + 1, y + 1, 7, 8, lit ? "#ffd18a" : "#68788e");
+          rect(windowX + 1, y + 6, 7, 3, lit ? "#c58760" : "#4b5a72");
+        }
+      }
     }
     for (const x of [120, 1080]) {
       path(`M${x-22} 118L${x+24} 118L${x+180} 392L${x-140} 392Z`, "#fff0b718");
@@ -248,13 +341,6 @@ export function renderer(canvas, court = "beach") {
     horizonBand(439, H - 439, "#33415c");
     path(courtOutline, "#466e82");
   } else if (court === "moon") {
-    const dusk = c.createLinearGradient(0, 0, 0, 330);
-    dusk.addColorStop(0, "#131b38"); dusk.addColorStop(1, "#525080");
-    horizonBand(0, H, dusk);
-    for (let i=0;i<175;i++) {
-      const r=.45+rnd()*1.05;
-      oval(rnd()*W,rnd()*269,r,r,"#e0dff0");
-    }
     c.save();
     c.translate(935,94);
     oval(0,0,49,49,"#81a9cd");
@@ -279,10 +365,6 @@ export function renderer(canvas, court = "beach") {
     rect(-7,-22,12,7,"#596e86"); path("M9 -24l4 -13m-4 2l8 -2",null,"#bdbbc9",2);
     c.restore();
     for (const edge of [-sideMargin, W]) {
-      for (let i = 0; i < 90; i++) {
-        const r = .45 + rnd() * 1.05;
-        oval(edge + rnd() * sideMargin, rnd() * 235, r, r, "#e0dff0");
-      }
       for (let i = 0; i < 36; i++) {
         const x = edge + rnd() * sideMargin, y = 349 + rnd() * 130, r = 3 + rnd() * 12;
         oval(x, y + 1, r, r * .21, "#d5cfd0");
@@ -325,7 +407,8 @@ export function renderer(canvas, court = "beach") {
   path("M600 373L600 433", null, "#fff7d9", 2);
   // Cache repeated court and player paths after the one-time scenery pass.
   paths = new Map();
-  const drawNet = () => {
+  const net = raster(16, T.floor - T.netTop + 4, () => {
+    c.translate(-592, 2 - T.netTop);
     rect(594, T.netTop, 12, T.floor - T.netTop, "#907b54");
     for (let y = T.netTop + 4; y < 416; y += 9) {
       path("M595 " + y + "l10 7m-10 0l10 -7", null, "#e6cf9b", 1.3);
@@ -333,7 +416,8 @@ export function renderer(canvas, court = "beach") {
     rect(594, T.netTop, 12, 5, "#fff3c9");
     rect(594, 302, 3, 119, "#695f45");
     rect(602, 296, 3, 124, "#786b49");
-  };
+  });
+  const drawNet = () => c.drawImage(net, 592, T.netTop - 2, 16, T.floor - T.netTop + 4);
   function jerseyPrint(kit) {
     const ink = kit.trim;
     switch (kit.pattern) {
@@ -500,6 +584,33 @@ export function renderer(canvas, court = "beach") {
     }
     c.restore();
   }
+  const pickupStickers = new Map();
+  const pickupGlows = new Map();
+  function drawSticker(type, x, y, size, tilt = 0) {
+    if (!pickupStickers.has(type)) {
+      pickupStickers.set(type, raster(64, 64, () => badge(type, 32, 32, 1)));
+    }
+    c.save();
+    c.translate(x, y);
+    c.rotate(tilt);
+    c.drawImage(pickupStickers.get(type), -32 * size, -32 * size, 64 * size, 64 * size);
+    c.restore();
+  }
+  function drawPickupGlow(type, x, y) {
+    if (!pickupGlows.has(type)) {
+      pickupGlows.set(type, raster(84, 84, () => {
+        const glow = badges[type].glow;
+        const halo = c.createRadialGradient(42, 42, 12, 42, 42, 42);
+        halo.addColorStop(0, glow + "df");
+        halo.addColorStop(.40, glow + "b0");
+        halo.addColorStop(.66, glow + "72");
+        halo.addColorStop(.85, glow + "26");
+        halo.addColorStop(1, glow + "00");
+        rect(0, 0, 84, 84, halo);
+      }));
+    }
+    c.drawImage(pickupGlows.get(type), x - 42, y - 42, 84, 84);
+  }
   const team = ["#ff792e", "#329dff"];
   function playerCues(p, y) {
     const effects = [];
@@ -528,7 +639,7 @@ export function renderer(canvas, court = "beach") {
     effects.forEach(([type, remaining], i) => {
       const left = 35 + i * 43;
       rect(left, 5, 1, 19, "#ffffff40");
-      badge(type, left + (remaining ? 20 : 14), 12, .42);
+      drawSticker(type, left + (remaining ? 20 : 14), 12, .42);
       if (remaining) {
         rect(left + 5, 23, 31, 3, "#596c79");
         rect(left + 5, 23, 31 * remaining / (type === "growth" ? T.growthDurationMs : T.effectMs), 3, badges[type].color);
@@ -645,7 +756,13 @@ export function renderer(canvas, court = "beach") {
     c.lineJoin = "round";
     c.strokeStyle = ink;
     if (power) {
-      path("M-55 8L54 4 35 14 -52 17 -43 14 -58 14Z", color, ink, 2.4);
+      const shirt = g.players[hit.side]?.kit?.shirt;
+      const jerseyColor = /^#[0-9a-f]{6}$/i.test(shirt) ? shirt : color;
+      const rgb = Number.parseInt(jerseyColor.slice(1), 16);
+      const brightness = .2126 * (rgb >> 16) + .7152 * ((rgb >> 8) & 255) + .0722 * (rgb & 255);
+      path("M-55 8L54 4 35 14 -52 17 -43 14 -58 14Z", jerseyColor,
+        brightness < 100 ? "#f5ebce" : ink, 2.4);
+      c.strokeStyle = ink;
       c.font = "italic 1000 29px system-ui";
       c.fillStyle = cream;
       c.lineWidth = 4;
@@ -784,18 +901,33 @@ export function renderer(canvas, court = "beach") {
     }
     c.restore();
   }
-  function draw(g, tutorial, scoreboardReveal = 0) {
-    const scale = Math.min(2, devicePixelRatio || 1),
-      w = Math.round(canvas.clientWidth * scale),
-      h = Math.round(canvas.clientHeight * scale);
+  let drawnGame, drawnState;
+  function draw(g, tutorial, scoreboardReveal = 0, reuseFrame = false) {
+    if (!canvasSizes.has(canvas)) {
+      const size = { width: canvas.clientWidth, height: canvas.clientHeight, painter: null };
+      new ResizeObserver(([entry]) => {
+        size.width = Math.round(entry.contentRect.width);
+        size.height = Math.round(entry.contentRect.height);
+      }).observe(canvas);
+      canvasSizes.set(canvas, size);
+    }
+    const size = canvasSizes.get(canvas);
+    const scale = Math.min(2, devicePixelRatio || 1);
+    const w = Math.round(size.width * scale), h = Math.round(size.height * scale);
     if (!w || !h) return;
+    const now = g.engine.timing.timestamp;
+    const reduced = g.prefs.motion;
+    const state = reuseFrame && !tutorial &&
+      [now, g.phase, w, h, scale, reduced, g.prefs.shake, scoreboardReveal].join("|");
+    if (state && size.painter === draw && drawnGame === g && drawnState === state) return;
+    size.painter = draw;
+    drawnGame = g;
+    drawnState = state;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
     }
     c = canvas.getContext("2d");
-    const now = g.engine.timing.timestamp;
-    const reduced = g.prefs.motion;
     const shake = !reduced && g.prefs.shake && g.mode !== "demo" && isPower(g.hit) && now-g.hit.time < 105;
     // Reserve the HUD in screen pixels, including at the apex of a long lob.
     const touchLayout = canvas.parentElement.classList.contains("touch-match");
@@ -808,6 +940,10 @@ export function renderer(canvas, court = "beach") {
     rect(0, 0, w, h, { beach: "#75d8ec", moon: "#131b38", city: "#736aa4", roof: "#111931", rain: "#294b60" }[court]);
     c.setTransform(zoom, 0, 0, zoom, left, top);
     if (shake) c.translate(Math.sin(now*.1)*3, Math.cos(now*.15)*2);
+    if (court === "moon") {
+      const { e, f } = c.getTransform();
+      drawMoonSky(-e / zoom, -f / zoom, (w - e) / zoom, (h - f) / zoom);
+    }
     const visibleMargin = left / zoom + 4;
     // Beyond the painted panorama, continue only its outermost sky and ground colors.
     if (visibleMargin > sideMargin) {
@@ -819,6 +955,10 @@ export function renderer(canvas, court = "beach") {
       c.drawImage(bg, 0, bg.height - 1, bg.width, 1, -sideMargin, H - 1, sceneryWidth, 5);
     }
     c.drawImage(bg, -sideMargin, 0, sceneryWidth, H);
+    if (court === "rain") {
+      const { e } = c.getTransform();
+      drawRainforestSides(-e / zoom, (w - e) / zoom);
+    }
     if (!reduced && court === "rain") {
       c.strokeStyle = "#d4f7ff46";
       c.lineWidth = 1.2;
@@ -860,19 +1000,10 @@ export function renderer(canvas, court = "beach") {
       const { type, x, y, remainingMs } = g.pickup;
       const sway = reduced ? 0 : Math.sin(now / 370);
       const centerY = y + 1.8 * sway;
-      const radius = 42;
-      const glow = badges[type].glow;
-      const halo = c.createRadialGradient(x, centerY, 12, x, centerY, radius);
-      halo.addColorStop(0, glow + "df");
-      halo.addColorStop(.40, glow + "b0");
-      halo.addColorStop(.66, glow + "72");
-      halo.addColorStop(.85, glow + "26");
-      halo.addColorStop(1, glow + "00");
       c.save();
       c.globalAlpha = Math.max(.5, Math.min(1, remainingMs / T.pickupFadeMs));
-      c.fillStyle = halo;
-      c.fillRect(x - radius, centerY - radius, radius * 2, radius * 2);
-      badge(type, x, centerY, 1, .06 * sway);
+      drawPickupGlow(type, x, centerY);
+      drawSticker(type, x, centerY, 1, .06 * sway);
       c.restore();
     }
     c.save();
@@ -902,10 +1033,8 @@ export function renderer(canvas, court = "beach") {
     }
 
   }
-  function drawBall(x, y, angle) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(angle - 0.4);
+  const ball = raster(48, 48, () => {
+    c.translate(24, 24);
     oval(0, 0, 22, 22, "#fff2ce");
     c.save();
     c.beginPath();
@@ -922,6 +1051,12 @@ export function renderer(canvas, court = "beach") {
     c.strokeStyle = "#153847";
     c.lineWidth = 2.2;
     c.stroke();
+  });
+  function drawBall(x, y, angle) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle - 0.4);
+    c.drawImage(ball, -24, -24, 48, 48);
     c.restore();
   }
 
@@ -1003,6 +1138,15 @@ export function renderer(canvas, court = "beach") {
     drawBall(...scene.ball, 0.85);
     c = previous;
   };
+  const soloPalettes = {
+    classic: ["#79cbd8", "#ffdfa6", "#6ca79e"],
+    endless: ["#4489a6", "#c5ece1", "#499c9e"],
+    training: ["#67bbc2", "#e1f4d0", "#65a99f"],
+    tournament: ["#756aa4", "#f9c794", "#978aab"],
+    season: ["#477c8c", "#ffe0a4", "#68958f"],
+    chaos: ["#8263a2", "#ffd1a1", "#a789a7"],
+    survival: ["#b06966", "#ffca83", "#b48984"],
+  };
   draw.soloPoster = (mode, kits) => {
     const poster = document.createElement("canvas");
     poster.width = 600;
@@ -1011,50 +1155,71 @@ export function renderer(canvas, court = "beach") {
     const previous = c;
     c = poster.getContext("2d");
     c.scale(2, 2);
-    c.translate(0, -70);
-    c.scale(1, .85);
-    const sky = c.createLinearGradient(0, 0, 0, 260);
-    sky.addColorStop(0, {classic:"#e78b63", training:"#67bbc2", endless:"#3b8196", tournament:"#7975a9"}[mode]);
-    sky.addColorStop(1, "#ffe2aa");
-    rect(0, 0, 300, 340, sky);
-    oval(236, 129, 41, 41, "#fff1be96");
-    path("M0 235Q60 206 123 231T300 222V263H0Z", "#617e7866");
-    rect(0, 247, 300, 38, "#65b3ad");
-    path("M0 270Q55 280 140 271T300 267V340H0Z", "#f6dbab");
-    path("M0 282L300 290M0 329L300 322", null, "#fff4d1", 3);
+    const [skyColor, light, hills] = soloPalettes[mode];
+    const sky = c.createLinearGradient(0, 0, 0, 145);
+    sky.addColorStop(0, skyColor);
+    sky.addColorStop(1, light);
+    rect(0, 0, 300, 200, sky);
+    oval(232, 53, 31, 31, "#fff1be9c");
+    path("M0 130Q48 101 103 123T205 121Q247 101 300 125V159H0Z", hills);
+    path("M0 157Q68 145 147 156T300 148V200H0Z", "#f4d6a2");
+    path("M-4 174L307 166M12 200L310 188", null, "#fff2cc", 2.5);
+
+    const player = (kit, x, y, size, pose, side = 1) => {
+      oval(x, 177, 26 * size, 4.5, "#8d6d4d40");
+      athlete(kit, x, y, size, pose, side);
+    };
+    const post = (x, top) => {
+      rect(x, top, 6, 174 - top, "#897358");
+      rect(x - 2, top, 10, 5, "#fff3cb");
+    };
+    const trophy = (x, y) => {
+      c.save();
+      c.translate(x, y);
+      path("M-15 -12h-9q-1 18 17 20M15 -12h9q1 18 -17 20", null, "#ffdf82", 4);
+      path("M-16 -16h32q0 20 -12 24v8h9v5h-26v-5h9v-8q-12 -4 -12 -24Z", "#f2ad43", ink, 2);
+      path("M-11 -11h22", null, "#fff0ae", 2);
+      c.restore();
+    };
     if (mode === "classic") {
-      oval(76,303,42,6,"#b9936366");
-      oval(229,303,39,6,"#b9936366");
-      path("M14 177l35 -15M19 201l23 -12",null,"#fff4cd",4);
-      rect(146,205,9,100,"#876a53");
-      rect(143,202,15,7,"#fff5cf");
-      for (let y=212;y<300;y+=10)
-        path(`M147 ${y}l7 7m-7 0l7 -7`,null,"#f0d59c",1.3);
-      athlete(kits[0],76,194,1.43,"spike");
-      athlete(kits[1],226,218,1.43,"block",-1);
-      path("M132 107l-6 -15m25 12 4 -18m11 29 16 -10",null,"#fff6cf",4);
-      drawBall(147,135,.88);
+      post(149, 104);
+      path("M155 109h84v36h-84Z M155 121h84M155 133h84M168 109v36M181 109v36M194 109v36M207 109v36M220 109v36", null, "#fff1c6a0", 1);
+      player(kits[0], 74, 102, 1.25, "spike");
+      player(kits[1], 234, 123, 1.13, "block", -1);
+      path("M20 83l24 -8M27 99l14 -6", null, "#fff4cd", 3);
+      drawBall(155, 51, .88);
     } else if (mode === "endless") {
-      oval(114,303,44,6,"#b9936366");
-      athlete(kits[0],108,201,1.6,"block");
-      path("M145 178Q193 108 252 153M165 193Q207 142 234 158",null,"#fff4d1",3);
-      rect(215,218,6,87,"#876a53");
-      rect(211,215,14,6,"#fff5cf");
-      drawBall(254,151,.85);
+      post(225, 111);
+      player(kits[0], 93, 132, 1.23, "block");
+      path("M115 83Q165 16 232 60M143 103Q198 44 254 90", null, "#fff4d1", 3);
+      drawBall(233, 59, .85);
     } else if (mode === "training") {
-      oval(132,306,57,7,"#b9936366");
-      athlete(kits[0],125,211,1.76,"hold");
-      drawBall(201,184,.15);
+      player(kits[0], 119, 133, 1.28, "hold");
+      drawBall(192, 104, .15);
+    } else if (mode === "tournament" || mode === "season") {
+      const flags = mode === "season" ? "#9dd5c6" : "#ffb573";
+      path("M0 15Q150 62 300 15", null, "#535765", 2);
+      for (let x = 15; x < 300; x += 27) {
+        const y = 15 + 94 * (x / 300) * (1 - x / 300);
+        path(`M${x - 7} ${y}h14l-7 13Z`, x % 2 ? flags : "#fff1bf");
+      }
+      trophy(150, mode === "season" ? 69 : 57);
+      player(kits[1], 60, 138, .85, "stand");
+      player(kits[2], 240, 138, .85, "stand", -1);
+      player(kits[0], 150, mode === "season" ? 135 : 128, 1.12, mode === "season" ? "stand" : "block");
+    } else if (mode === "chaos") {
+      path("M78 68Q111 26 161 42T248 62M104 93Q183 115 232 75", null, "#fee9ad", 3);
+      path("M157 17l-11 26h12l-6 23 26-34h-13l7-15Z", "#ffe271", "#896573", 2);
+      player(kits[0], 77, 135, 1.04, "dive");
+      player(kits[1], 235, 119, 1.17, "block", -1);
+      drawBall(153, 94, .3);
+      drawBall(214, 42, .68);
     } else {
-      for (const [i,x,y,size] of [[1,61,227,1.18],[2,237,227,1.18],[0,149,222,1.65]]) {
-        oval(x,y+size*53,31*size,5,"#a8805866");
-        athlete(kits[i],x,y,size,"stand",x>150?-1:1);
-      }
-      path("M0 102Q150 147 300 102",null,"#5f5358",2);
-      for(let x=12;x<300;x+=25) {
-        const y=102+90*(x/300)*(1-x/300);
-        path(`M${x-8} ${y}h16l-8 15Z`,x%2 ? "#fa9562" : "#fff1bf");
-      }
+      path("M136 154L146 75 165 62 161 154ZM214 157L224 65 250 45 241 157Z", "#9a625c44");
+      player(kits[2], 244, 102, .78, "block", -1);
+      player(kits[1], 186, 128, .94, "receive", -1);
+      player(kits[0], 78, 129, 1.22, "spike");
+      drawBall(136, 77, .4);
     }
     c = previous;
     return poster;
@@ -1144,7 +1309,9 @@ export function renderer(canvas, court = "beach") {
     c = target.getContext("2d");
     c.save();
     c.scale(target.width / W, target.height / H);
+    if (court === "moon") drawMoonSky(0, 0, W, H);
     c.drawImage(bg, sideMargin * sceneryScale, 0, W * sceneryScale, bg.height, 0, 0, W, H);
+    if (court === "rain") drawRainforestSides(0, W);
     drawNet();
     c.restore();
     c = previous;

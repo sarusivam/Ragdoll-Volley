@@ -18,22 +18,32 @@ export function createScoreboard(board) {
   const scores = board.querySelectorAll(".score-value");
   const status = board.querySelector(".score-status");
   board.addEventListener("contextmenu", event => event.preventDefault());
-  let previousReveal = -1;
+  let previousReveal = -1, previousStrike = false, previousGame;
   return game => {
     if (!game.competitive) return 0;
+    let changed = previousGame !== game;
     for (const [i, numeral] of scores.entries()) {
       const name = game.names[i];
       const score = String(game.score[i]);
-      if (names[i].textContent !== name) names[i].textContent = name;
-      if (numeral.textContent !== score) numeral.textContent = score;
+      if (names[i].textContent !== name || numeral.textContent !== score) {
+        names[i].textContent = name;
+        numeral.textContent = score;
+        changed = true;
+      }
     }
-    const announcement = game.names.map((name, i) => name + " " + game.score[i]).join(", ");
-    if (status.textContent !== announcement) status.textContent = announcement;
+    if (changed) {
+      const announcement = game.names.map((name, i) => name + " " + game.score[i]).join(", ");
+      if (status.textContent !== announcement) status.textContent = announcement;
+      previousGame = game;
+    }
     const age = game.landing ? game.engine.timing.timestamp - game.landing.time : -1;
     const { reveal, strike, accent } = pointDisplay(age, game.prefs.motion);
     const scoring = accent ? String(game.server) : "";
     if (board.dataset.scoring !== scoring) board.dataset.scoring = scoring;
-    board.classList.toggle("strike", strike);
+    if (previousStrike !== strike) {
+      board.classList.toggle("strike", strike);
+      previousStrike = strike;
+    }
     if (previousReveal !== reveal) {
       board.style.setProperty("--reveal", reveal.toFixed(3));
       board.toggleAttribute("data-revealed", reveal > 0);

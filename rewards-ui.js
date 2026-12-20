@@ -65,10 +65,9 @@ function rewardMotion(button, wallet, reduced, playClaim) {
   }
 }
 
-export function claimControl(store, id, amount, wallet, reduced, playClaim) {
-  const controls = node("div", "", "reward-claim");
-  const achievement = id.startsWith("achievement:");
-  const button = node("button", "", achievement ? "achievement-claim" : "primary");
+export function claimControl(store, id, amount, wallet, reduced, playClaim, earned = true) {
+  const controls = node("footer", "", "reward-claim");
+  const button = node("button", "", "reward-button");
   button.type = "button";
   const feedback = node("span", "", "reward-feedback");
   feedback.setAttribute("role", "status");
@@ -77,10 +76,11 @@ export function claimControl(store, id, amount, wallet, reduced, playClaim) {
     if (claimed) {
       button.textContent = "Claimed";
       button.removeAttribute("aria-label");
-    } else if (achievement) {
-      button.replaceChildren("Claim · ", coinAmount(amount));
+    } else {
+      button.replaceChildren("Claim ", coinAmount(amount));
       button.setAttribute("aria-label", "Claim " + amount + " coins");
-    } else button.textContent = "Claim +" + amount;
+    }
+    button.disabled = !earned && !claimed;
     button.setAttribute("aria-disabled", String(claimed));
   }
   button.onclick = () => {
@@ -129,18 +129,15 @@ export function renderDaily(root, store, wallet, reduced, play, playClaim, id = 
       node("strong", progress + " / " + goal.target + " " + goal.unit), meter,
       node("p", goal.modes));
     if (key !== id) content.append(node("small", "Earned " + key.slice(6)));
-    if (completed) {
-      const claim = claimControl(store, key, rewards.daily, wallet, reduced, playClaim);
-      claim.addEventListener("rewardclaimed", () => { status.textContent = "Claimed"; });
-      content.append(claim);
-    }
+    const claim = claimControl(store, key, rewards.daily, wallet, reduced, playClaim, completed);
+    claim.addEventListener("rewardclaimed", () => { status.textContent = "Claimed"; });
     if (key === id && !completed) {
       const button = node("button", "Play Quick Match", "primary daily-play");
       button.type = "button";
       button.onclick = play;
       content.append(button);
     }
-    card.append(plate, content);
+    card.append(plate, content, claim);
     list.append(card);
   }
   root.append(list);

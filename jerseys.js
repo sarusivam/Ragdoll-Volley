@@ -39,3 +39,16 @@ export const shopKits = [
   ...designs.map(kit => ({ ...kit, id: kit.name.toLowerCase().replaceAll(" ", "-"), price: designPrices[kit.name] })),
 ].sort((a, b) => (a.price ?? 0) - (b.price ?? 0) || a.name.localeCompare(b.name, "en"));
 export const purchasableKits = shopKits.filter(kit => kit.price);
+
+export function chooseOpponentJersey(human, previous, random = Math.random) {
+  const opponents = shopKits.filter(kit => kit.name !== human.name);
+  const fresh = opponents.filter(kit => kit.name !== previous);
+  const choices = fresh.length ? fresh : opponents;
+  return choices[Math.floor(random() * choices.length)];
+}
+
+export function dressOpponent(profile, jersey) {
+  if (!jersey) return profile;
+  const { name, number, shirt, trim, shorts, pattern } = jersey;
+  return { ...profile, number, shirt, trim, shorts, pattern, jersey: name };
+}

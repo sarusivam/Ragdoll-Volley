@@ -18,6 +18,7 @@ import { dailyId } from "./progression.js";
 import { coinAmount, renderDaily, walletCounter } from "./rewards-ui.js";
 import { renderAchievement, renderRecords, renderUnlocks } from "./records.js";
 import { loadLocker, roster, duo, appearance, playerName, shopPanel, showVersus } from "./locker.js";
+import { chooseOpponentJersey, dressOpponent, shopKits } from "./jerseys.js";
 const versus = document.querySelector("#versus");
 const $ = selector => document.querySelector(selector);
 const clock = new Clock();
@@ -69,6 +70,15 @@ function save(key, value) {
   try { gameStorage().setItem("volley-" + key, value); } catch {}
 }
 const opponentNames = ["Kai", "Sasha", "Milo", "Rae", "Zuri", "Luca"];
+const botModes = new Set(["bot", "quick", "tournament", "survival", "chaos", "season"]);
+let lastOpponentJersey = read("last-opponent-jersey");
+const jerseyByName = name => shopKits.find(kit => kit.name === name);
+function matchupJersey(humanKit, savedName) {
+  const jersey = jerseyByName(savedName) ?? chooseOpponentJersey(humanKit, lastOpponentJersey);
+  lastOpponentJersey = jersey.name;
+  save("last-opponent-jersey", jersey.name);
+  return jersey;
+}
 const endlessGoal = "Keep returning the ball until you miss.";
 const rallyScores = openRallyScores();
 let rallyBest = rallyScores.scores[0] ?? 0;
@@ -232,6 +242,11 @@ function leaveTutorial() {
 const sound = courtAudio();
 const playClaim = () => sound.play("coin");
 const canvas = $("#court");
+const serveCounter = $("#rally-countdown");
+const serveNumeral = $("#rally-count");
+const rallyStreakLabel = $("#rally-streak");
+const rallyBestLabel = $("#rally-best");
+const chaosWarning = $("#chaos-warning");
 const courtNames = { beach: "Beach", moon: "Moon", city: "City" };
 if (available("roof")) courtNames.roof = "Rooftop";
 if (available("rain")) courtNames.rain = "Tropical Rain";
@@ -337,7 +352,7 @@ function refreshHero() {
   draw.hero($("#hero"), appearance(duo[0]));
   homeWallet.update();
 }
-function start(mode, difficulty = "normal", court = selectedCourt, versusIntro = false, replay = null) {
+function start(mode, difficulty = "normal", court = selectedCourt, versusIntro = false, replay = null, rematch = false) {
   sound.stop();
   if (clock.paused && mode !== "demo") sound.unlock();
   dialog.close();
@@ -348,10 +363,17 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   versus.hidden = true;
   const demo = mode === "demo", first = mode === "first";
   draw = courtRenderer(court);
-  const kits = replay?.kits ?? (mode === "tournament" ? [appearance(duo[0]), cup.opponents[cup.wins]] :
-    mode === "survival" ? [appearance(duo[0]), survivalOpponents[survival.beaten].kit] :
-    mode === "season" ? [seasonKit(), seasonOpponents[seasonStage(season).opponent].kit] :
-    mode === "local" ? duo.map(p => appearance(p)) : [appearance(duo[0]), homeKits[1]]);
+  const humanKit = replay?.kits[0] ?? (mode === "tournament" ? cupKit() :
+    mode === "season" ? seasonKit() : appearance(duo[0]));
+  const rival = replay?.kits[1] ?? (mode === "tournament" ? cup.opponents[cup.wins] :
+    mode === "survival" ? survivalOpponents[survival.beaten].kit :
+    mode === "season" ? seasonOpponents[seasonStage(season).opponent].kit : homeKits[1]);
+  const savedJersey = mode === "tournament" ? cup.opponentJersey :
+    mode === "season" ? season.opponentJersey : undefined;
+  let kits = replay?.kits ?? (mode === "local" ? duo.map(p => appearance(p)) : [humanKit, rival]);
+  if (botModes.has(mode) && (!replay || rematch)) {
+    kits = [humanKit, dressOpponent(rival, matchupJersey(humanKit, rematch ? undefined : savedJersey))];
+  }
   g = new Game(demo ? undefined : sound.play, first ? "tutorial" : mode, kits, mode === "chaos" ? Math.floor(Math.random() * 2 ** 32) : 0);
   if (g.competitive) {
     g.resultId = mode === "tournament" ? cup.runId + ":" + cup.wins : mode === "season" ? season.id + ":" + season.scores.length : newId();
@@ -381,7 +403,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   const international = mode === "tournament" ? kits[1].playStyle : undefined;
   if (international !== undefined) g.runMultipliers[1] = internationalRunSpeed[international];
   bots = [demo ? botController(0, difficulty) : null,
-    ["demo","bot","quick","tournament","survival","chaos","season"].includes(mode) ? botController(1, difficulty, { quick: g.quickCoach, coach: g.botCoach, international }) : null];
+    demo || botModes.has(mode) ? botController(1, difficulty, { quick: g.quickCoach, coach: g.botCoach, international }) : null];
   home.hidden = !demo;
   if (demo) {
     refreshHero();
@@ -421,7 +443,7 @@ function skipIntro() {
   syncTouchSurface();
 }
 function restart(court = g.mode === "quick" ? randomCourt(courtIds, lastQuickCourt) : g.court) {
-  start(g.mode, g.difficulty, court, false, g);
+  start(g.mode, g.difficulty, court, false, g, g.phase === "finished");
 }
 function pause() {
   if (!home.hidden || clock.paused || g.phase === "finished") return;
@@ -458,26 +480,27 @@ function pausePanel() {
   }, "pause-home secondary");
 }
 function updateServeHUD() {
-  const counter = $("#rally-countdown");
+  const counter = serveCounter;
   const numeral = Math.ceil(rallyCountdown / 1000 - .000001);
   const seconds = String(numeral);
   const cueChanged = counter.hidden || counter.dataset.step !== seconds;
-  counter.hidden = !rallyCountdown || Boolean(intro);
+  const hidden = !rallyCountdown || Boolean(intro);
+  if (counter.hidden !== hidden) counter.hidden = hidden;
   if (!counter.hidden && cueChanged && !clock.paused && !document.hidden)
     sound.play("countdown", numeral);
   if (counter.dataset.step !== seconds) {
     counter.dataset.step = seconds;
-    $("#rally-count").textContent = numeral ? seconds : "";
+    serveNumeral.textContent = numeral ? seconds : "";
   }
   if (!counter.hidden) {
     const elapsed = numeral * 1000 - rallyCountdown;
     const opacity = prefs.motion ? 1 : Math.max(0, Math.min(1, elapsed / 155, (1000 - elapsed) / 210));
-    counter.style.opacity = opacity.toFixed(3);
+    const displayOpacity = String(Number(opacity.toFixed(3)));
+    if (counter.style.opacity !== displayOpacity) counter.style.opacity = displayOpacity;
   }
   if (g.mode === "endless") {
-    const streak = $("#rally-streak"), best = $("#rally-best");
-    if (streak.textContent !== String(g.rally)) streak.textContent = g.rally;
-    if (best.textContent !== String(rallyBest)) best.textContent = rallyBest;
+    if (rallyStreakLabel.textContent !== String(g.rally)) rallyStreakLabel.textContent = g.rally;
+    if (rallyBestLabel.textContent !== String(rallyBest)) rallyBestLabel.textContent = rallyBest;
   }
 }
 
@@ -778,13 +801,19 @@ function leaveMatchForHome() {
   $(continueRound ? "#continue-cup" : "#quick").focus();
 }
 
+function cupKit() {
+  return appearance(duo[0], roster().find(kit => kit.name === cup.kit) ?? duo[0].kit);
+}
+
 function playRound() {
   if (cup.status !== "ready") return;
   const continuing = savedCup && savedCup.tier === cup.tier && savedCup.runId === cup.runId;
   if (!continuing && !cup.fromCheckpoint && cupLockReason(career.data, cup.tier)) return;
   cup.runId ??= newId();
-  if (cup.wins === 0) {
-    savedCup = cupBoundary(cup, duo[0].kit);
+  const humanKit = cupKit();
+  cup.opponentJersey = (jerseyByName(cup.opponentJersey) ?? chooseOpponentJersey(humanKit, lastOpponentJersey)).name;
+  if (savedCup?.runId !== cup.runId || savedCup.opponentJersey !== cup.opponentJersey) {
+    savedCup = cupBoundary(cup, humanKit);
     mirrorCup(career.commit({ ...career.data, cup: savedCup }));
   }
   cup.status = "playing";
@@ -869,8 +898,9 @@ function playSeason() {
   const stage = seasonStage(season);
   if (stage.opponent === undefined) { showPanel("season"); return; }
   const assigned = assignSeasonCourt(season, courtIds);
-  if (assigned !== season) {
-    season = assigned;
+  const jersey = jerseyByName(season.opponentJersey) ?? chooseOpponentJersey(seasonKit(), lastOpponentJersey);
+  if (assigned !== season || season.opponentJersey !== jersey.name) {
+    season = { ...assigned, opponentJersey: jersey.name };
     save("season", JSON.stringify(season));
   }
   start("season", seasonOpponents[stage.opponent].difficulty, season.court, true);
@@ -892,7 +922,8 @@ function seasonPanel() {
     return;
   }
   const stage = seasonStage(season);
-  const kits = [seasonKit(), ...seasonOpponents.map(rival => rival.kit)];
+  const kits = [seasonKit(), ...seasonOpponents.map((rival, index) => index === stage.opponent
+    ? dressOpponent(rival.kit, jerseyByName(season.opponentJersey)) : rival.kit)];
   const names = [playerName(0), ...kits.slice(1).map(kit => kit.name)];
   const summary = document.createElement("section");
   summary.className = "season-summary";
@@ -1009,7 +1040,8 @@ function completeMatch(now) {
   let boundary;
   if (g.mode === "tournament") {
     finishRound(cup, g.server === 0);
-    boundary = savedCup = cupBoundary(cup, duo[0].kit);
+    cup.opponentJersey = null;
+    boundary = savedCup = cupBoundary(cup, g.kits[0]);
     advanced = cup.status === "ready";
     result.champion = cup.status === "champion";
   }
@@ -1143,6 +1175,8 @@ function continueCup() {
   if (!savedCup) return;
   cup = createCup(savedCup.tier);
   cup.wins = savedCup.wins;
+  cup.kit = savedCup.kit;
+  cup.opponentJersey = savedCup.opponentJersey;
   cup.fromCheckpoint = true;
   cup.runId = savedCup.runId ?? ["legacy", savedCup.tier, savedCup.wins, encodeURIComponent(savedCup.kit)].join("-");
   showPanel("continue-cup");
@@ -1215,11 +1249,12 @@ function tournamentPanel(resuming) {
   route.style.setProperty("--round", cup.wins);
   const progress = document.createElement("div");
   progress.className = "cup-player-track";
-  const player = portrait(appearance(duo[0]), playerName(0), "cup-player-token");
+  const player = portrait(cupKit(), playerName(0), "cup-player-token");
   progress.append(player);
   route.append(progress);
   cup.opponents.forEach((kit, i) => {
-    const card = portrait(kit, kit.name, "rival stage-" + i);
+    const rival = i === cup.wins ? dressOpponent(kit, jerseyByName(cup.opponentJersey)) : kit;
+    const card = portrait(rival, kit.name, "rival stage-" + i);
     const stage = document.createElement("small");
     stage.textContent = rounds[i];
     if (i < cup.wins) {
@@ -1263,9 +1298,9 @@ function soloPanel() {
     ["Tournament", "tournament", "Beat three opponents to win the cup.", "Choose cup",
       () => showPanel("cups")],
   ];
-  if (available("season")) choices.push(["Championship Season", "tournament", "Play the league and qualify for the final.", season && seasonStage(season).opponent !== undefined ? "Continue Season" : "Standings", () => showPanel("season")]);
-  if (available("chaos")) choices.push(["Chaos Mode", "classic", "One announced modifier each point. First to 10.", "Play", () => showPanel("chaos")]);
-  if (available("survival")) choices.push(["Survival", "classic", "Beat four opponents in first-to-three matches.", "Play", () => startSurvival()]);
+  if (available("season")) choices.push(["Championship Season", "season", "Play the league and qualify for the final.", season && seasonStage(season).opponent !== undefined ? "Continue Season" : "Standings", () => showPanel("season")]);
+  if (available("chaos")) choices.push(["Chaos Mode", "chaos", "One announced modifier each point. First to 10.", "Play", () => showPanel("chaos")]);
+  if (available("survival")) choices.push(["Survival", "survival", "Beat four opponents in first-to-three matches.", "Play", () => startSurvival()]);
   const kits = [appearance(duo[0]), ...homeKits.slice(1)];
   for (const [title, scene, description, prompt, select] of choices) {
     const card = document.createElement("button");
@@ -1598,10 +1633,10 @@ function frame(t) {
     if (!intro) {
       updateServeHUD();
       if (g.mode === "chaos") {
-        const warning = $("#chaos-warning");
+        const warning = chaosWarning;
         const modifier = chaosModifiers[g.modifier];
         const magnet = g.phase === "live" && g.modifier === 0 && g.chaosElapsed <= chaosTuning.magnetMs;
-        warning.hidden = !modifier;
+        if (warning.hidden === Boolean(modifier)) warning.hidden = !modifier;
         warning.classList.toggle("announcing", g.phase === "serve");
         if (modifier) {
           if (warning.dataset.modifier !== modifier.icon) {
@@ -1616,7 +1651,7 @@ function frame(t) {
       const onCourt = !clock.paused && home.hidden;
       sound.wind(onCourt && g.phase === "live" ? g.ball.speed : 0, onCourt && g.court === "rain");
       const reveal = updateScoreboard(g);
-      draw(g, tutorial, reveal);
+      draw(g, tutorial, reveal, true);
       if (tutorial && !coach.hidden) updateLesson();
     }
   }

@@ -57,7 +57,7 @@ function achievementProgress(career, item, totals) {
 }
 
 function statusBadge(state) {
-  const labels = { unlocked: "Unlocked", progress: "In Progress", locked: "Locked" };
+  const labels = { unlocked: "Unlocked", progress: "In Progress", locked: "Locked", claimed: "Claimed" };
   const badge = element("span", labels[state], "achievement-status");
   badge.dataset.state = state;
   return badge;
@@ -95,7 +95,8 @@ function achievementCards(store, wallet, openAchievement, reduced, playClaim) {
     card.setAttribute("aria-labelledby", id + "-title");
     card.setAttribute("aria-describedby", id + "-status " + id + "-goal");
     const art = element("span", undefined, "achievement-plate");
-    const status = statusBadge(progress.state);
+    const rewardId = "achievement:" + id;
+    const status = statusBadge(career.wallet.claims.includes(rewardId) ? "claimed" : progress.state);
     status.id = id + "-status";
     art.append(achievementArt(id));
     const caption = element("span", undefined, "achievement-caption");
@@ -112,12 +113,13 @@ function achievementCards(store, wallet, openAchievement, reduced, playClaim) {
     }
     card.append(art, caption);
     card.onclick = () => openAchievement(id);
-    listItem.append(card);
-    if (progress.state === "unlocked") {
-      const reward = claimControl(store, "achievement:" + id, rewards.achievement, wallet, reduced, playClaim);
-      reward.querySelector("button").setAttribute("aria-describedby", title.id);
-      listItem.append(reward);
-    }
+    const reward = claimControl(store, rewardId, rewards.achievement, wallet, reduced, playClaim, progress.state === "unlocked");
+    reward.querySelector("button").setAttribute("aria-describedby", title.id);
+    reward.addEventListener("rewardclaimed", () => {
+      status.textContent = "Claimed";
+      status.dataset.state = "claimed";
+    });
+    listItem.append(card, reward);
     list.append(listItem);
   }
   section.append(header, list);
@@ -139,11 +141,15 @@ export function renderAchievement(container, store, id, wallet, reduced, playCla
   heading.tabIndex = -1;
   heading.id = "achievement-name";
   detail.setAttribute("aria-labelledby", heading.id);
-  copy.append(statusBadge(progress.state), heading, element("p", goal), progressDisplay(progress));
-  if (progress.state === "unlocked") {
-    copy.append(claimControl(store, "achievement:" + id, rewards.achievement, wallet, reduced, playClaim));
-  }
-  detail.append(art, copy);
+  const rewardId = "achievement:" + id;
+  const status = statusBadge(career.wallet.claims.includes(rewardId) ? "claimed" : progress.state);
+  copy.append(status, heading, element("p", goal), progressDisplay(progress));
+  const reward = claimControl(store, rewardId, rewards.achievement, wallet, reduced, playClaim, progress.state === "unlocked");
+  reward.addEventListener("rewardclaimed", () => {
+    status.textContent = "Claimed";
+    status.dataset.state = "claimed";
+  });
+  detail.append(art, copy, reward);
   container.append(detail);
 }
 

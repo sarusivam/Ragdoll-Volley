@@ -3,6 +3,7 @@ const pointSoundUrl = new URL("./assets/point-scored.mp3", import.meta.url);
 export function courtAudio() {
   let ctx, output, noise, breeze, windGain;
   let pointBuffer, pointGain;
+  let windStrength, windLevel;
   const voices = new Set();
   let volume = 1;
   let lastTing = -Infinity;
@@ -48,8 +49,15 @@ export function courtAudio() {
   function wind(speed, rain = false) {
     if (ctx?.state !== "running") return;
     const strength = Math.max(0, Math.min(1, (speed - 12) / 9));
-    breeze.frequency.setTargetAtTime(580 + strength * 1650, ctx.currentTime, 0.055);
-    windGain.gain.setTargetAtTime(strength * 0.24 + (rain ? .035 : 0), ctx.currentTime, 0.065);
+    const level = strength * 0.24 + (rain ? .035 : 0);
+    if (strength !== windStrength) {
+      breeze.frequency.setTargetAtTime(580 + strength * 1650, ctx.currentTime, 0.055);
+      windStrength = strength;
+    }
+    if (level !== windLevel) {
+      windGain.gain.setTargetAtTime(level, ctx.currentTime, 0.065);
+      windLevel = level;
+    }
   }
   function trackVoice(source, disconnect) {
     voices.add(source);
@@ -152,6 +160,7 @@ export function courtAudio() {
       if (windGain) {
         windGain.gain.cancelScheduledValues(ctx.currentTime);
         windGain.gain.value = 0;
+      windLevel = 0;
       }
     }),
     pause: safe(() => ctx?.suspend().catch(() => {})) };

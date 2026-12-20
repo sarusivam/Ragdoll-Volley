@@ -599,10 +599,10 @@ dialog[data-panel=abandon] #options { grid-template-columns: 1fr 1fr; }
 }
 .solo-card canvas {
   flex: none;
+  align-self: stretch;
   width: 100%;
   height: auto;
-  aspect-ratio: 3 / 2;
-  object-fit: contain;
+  box-sizing: border-box;
   border-bottom: 2px solid var(--ink);
 }
 .solo-card strong {
@@ -1145,10 +1145,40 @@ button.shop-card canvas {
 [data-panel=records] .wallet-counter { grid-column: 2; grid-row: 1; align-self: center; }
 [data-panel=records] .records-tabs { grid-column: 1; grid-row: 1; flex-wrap: wrap; }
 [data-panel=records] .records-content { grid-column: 1 / -1; }
-.reward-claim { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-.reward-claim button { padding: 6px 12px; font-size: 15px; }
-.reward-claim [aria-disabled=true] { background: #b1e6e0; }
-.reward-feedback { font-size: 13px; font-weight: 800; }
+.reward-claim { grid-column: 1 / -1; border-top: 1px solid var(--ink); background: #f4ebd6; }
+.reward-claim .reward-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 42px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #a8dfa2;
+  color: #183b2a;
+  font-size: 15px;
+  transform: none;
+}
+.reward-claim .reward-button:focus-visible { outline-offset: -3px; }
+.reward-claim .reward-button:disabled,
+.reward-claim .reward-button[aria-disabled=true] {
+  color: #3b494f;
+  background: #e0e4e2;
+  filter: none;
+  cursor: default;
+}
+.reward-button:disabled::before {
+  content: "";
+  width: 12px;
+  height: 14px;
+  background: currentColor;
+  clip-path: polygon(0 44%, 17% 44%, 17% 22%, 33% 0, 67% 0, 83% 22%, 83% 44%, 100% 44%, 100% 100%, 0 100%, 0 44%, 33% 44%, 67% 44%, 67% 25%, 55% 13%, 45% 13%, 33% 25%, 33% 44%);
+}
+.reward-feedback { display: block; padding: 4px 10px; text-align: center; font-size: 13px; font-weight: 800; }
+.reward-feedback:empty { display: none; }
 dialog[data-panel=daily] { width: min(680px, 94vw); }
 .daily-list { display: grid; gap: 10px; }
 .daily-card {
@@ -1775,27 +1805,6 @@ dialog[data-panel=chaos] p { margin: 0; font-size: 14px; }
   background: #fffaf0;
   box-shadow: 0 4px var(--ink);
 }
-.achievement-shell > .reward-claim {
-  min-height: 39px;
-  box-sizing: border-box;
-  justify-content: flex-start;
-  padding: 4px 7px 6px;
-  border-top: 1px solid #dacaa7;
-  background: #f4ebd6;
-}
-.achievement-shell .reward-feedback:empty { display: none; }
-.achievement-shell .achievement-claim { padding: 5px 9px; font-size: 13px; }
-.reward-claim .achievement-claim {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: #a8dfa2;
-  color: #183b2a;
-  white-space: nowrap;
-}
-.reward-claim .achievement-claim:hover { background: #beeeb0; }
-.reward-claim .achievement-claim[aria-disabled=true] { background: #e1ebda; color: #3b5242; cursor: default; }
-.reward-claim .achievement-claim:focus-visible { outline-color: #0873bd; }
 @media (min-width: 520px) {
   dialog[data-panel=season] h2 { padding-inline: 70px; }
   dialog[data-panel=season] #back {

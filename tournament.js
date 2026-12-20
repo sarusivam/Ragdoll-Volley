@@ -49,6 +49,7 @@ export function cupBoundary(cup, kit) {
   if (cup.status !== "ready") return null;
   const data = { version: 1, tier: cup.tier, wins: cup.wins, kit: kit.name };
   if (cup.runId) data.runId = cup.runId;
+  if (cup.opponentJersey) data.opponentJersey = cup.opponentJersey;
   return data;
 }
 

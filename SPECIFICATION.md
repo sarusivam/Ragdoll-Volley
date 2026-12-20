@@ -26,6 +26,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 - **First visit** starts a single interactive Beach feed. Move with A/D or the floating direction pad and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive and power lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
 - **Home** gives Quick Match top billing and shows the first player's actual outfit and places the current coin balance beside the sound control. The dimmed and muted background demo uses bots and skips pickups, scoring, trails and celebrations.
 - **Quick Match** starts in one action with the saved Player 1 outfit and plays first to five. It draws an eligible court at random for each new match and rematch, skipping the last Quick court when alternatives exist. Change Court overrides the draw for one match without affecting the shared manual court preference. The adaptive bot starts each match at the saved estimate.
+- **Opponent jerseys** are drawn from the existing designs for each new bot matchup and fresh Rematch. The draw skips the human athlete’s jersey and the previous opponent jersey when alternatives are available. Restart and saved Cup or Season resumes reuse the matchup’s jersey. Jersey selection preserves each rival’s name, appearance and difficulty.
 - **2 Player** shows a one-time guide with both current keyboard bindings on desktop before court selection. Confirm the court to see a short illustrated matchup with both saved profiles, then play first to 10. Enter or Skip starts the serve sequence immediately. Reduced motion presents a static matchup.
 - **1 Player → Classic Match** lets the player select Easy, Normal or Hard and confirm a court. First to 10 wins. The last manually selected court and Classic difficulty persist.
 - **1 Player → Endless Rally → Free Play** drops straight into movement and automatic contact. When the ball touches either side of the floor it disappears. One new ball drops near the athlete after 360 ms while the player retains control. The session ends when the player leaves and earns no records or progression.
@@ -43,6 +44,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 - **Championship Season** uses four first-to-ten league matches and fixed rival fixtures. The standings award three points for a win and zero for a loss. Point difference breaks ties, followed by fixed seed order. The top two qualify for a first-to-ten final. The save records the chosen kit, resolved scores, run ID and title count. Starting a matchup assigns a random eligible court and saves it before the intro. Resuming restarts the matchup on that court. Earlier checkpoints without a court receive one on first entry. Leaving during a match returns to the previous boundary. The final awards one title for that season. The next-opponent preview and standings portraits use the same stable rival profiles as VS and the match. Individual Cup checkpoints use their own save.
 - Survival, Chaos and Championship Season do not contribute to career records, achievements, Daily Challenge progress or coins. Championship Season titles are its only award.
 - Rooftop uses cached skyline and floodlight artwork. Tropical Rain uses cached foliage, a limited rain layer outside the ball’s lane, and soft ambient audio. Reduced motion suppresses decorative movement. Both courts use normal physics.
+- Moon stars are fixed in court coordinates and fill the sky revealed at any camera zoom, including above and beyond the painted panorama.
 
 ## Controls
 
@@ -186,6 +188,7 @@ All values use localStorage on the current origin. Reads and writes handle block
 | `volley-difficulty` | `easy`, `normal` or `hard` for Classic |
 | `volley-mute`, `volley-motion`, `volley-shake` | Boolean strings |
 | `volley-cup` | Version 1 compatibility checkpoint with tier, completed wins, owned kit name and a run ID on new saves |
+| `volley-last-opponent-jersey` | Last bot jersey design, used to avoid an immediate repeat |
 | `volley-career` | Version 2 JSON record with career totals, unlocks, processed match IDs, cup checkpoint, optional `quickRating`, and wallet balance, daily progress, claim IDs, and coin-purchased kit IDs |
 
 Cup version 1 derives its fixed opponent order from the tier. Starting a cup saves the quarterfinal boundary. A resolved nonfinal win moves the saved boundary to the next round. A final win or loss clears it. Checkpoints accept a known tier, zero to two wins and an owned kit. Old checkpoints remain playable and receive a stable run ID when used.

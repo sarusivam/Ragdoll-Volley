@@ -78,7 +78,7 @@ export function assignSeasonCourt(season, courts, random = Math.random) {
 
 export function advanceSeason(season, id, score) {
   if (id !== season.id + ":" + season.scores.length || seasonStage(season).opponent === undefined || !validGameScore(score)) return season;
-  return { ...season, court: null, scores: [...season.scores, [...score]],
+  return { ...season, court: null, opponentJersey: null, scores: [...season.scores, [...score]],
     titles: season.titles + Number(season.scores.length === 4 && score[0] === 10) };
 }
 

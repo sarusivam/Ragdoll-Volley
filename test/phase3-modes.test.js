@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { advanceSurvival, survivalOpponents } from "../phase3.js";
+import { chooseOpponentJersey, dressOpponent, shopKits } from "../jerseys.js";
+import { createCup, cupBoundary, validateCup } from "../tournament.js";
+
+test("bot jersey draws exclude the human and last design and preserve rival identity", () => {
+  const human = shopKits[0], previous = shopKits[1];
+  const draws = shopKits.map((_, i) => chooseOpponentJersey(human, previous.name, () => i / shopKits.length));
+  assert.equal(new Set(draws).size, shopKits.length - 2);
+  assert.ok(draws.every(kit => kit !== human && kit !== previous));
+  const rival = survivalOpponents[3].kit;
+  const dressed = dressOpponent(rival, draws[0]);
+  for (const key of ["name", "skin", "hair", "playStyle", "strength"]) assert.equal(dressed[key], rival[key]);
+  assert.equal(dressed.jersey, draws[0].name);
+  assert.equal(dressed.shirt, draws[0].shirt);
+});
+
+test("cup checkpoints carry the active jersey and accept earlier saves", () => {
+  const cup = createCup(0);
+  const human = shopKits[0];
+  const earlier = cupBoundary(cup, human);
+  cup.opponentJersey = chooseOpponentJersey(human, undefined, () => 0).name;
+  const resumed = JSON.parse(JSON.stringify(cupBoundary(cup, human)));
+  assert.ok(validateCup(earlier, shopKits));
+  assert.ok(validateCup(resumed, shopKits));
+  assert.equal(resumed.opponentJersey, cup.opponentJersey);
+});
 
 test("Survival advances once per round and ends at Elite or defeat", () => {
   let run = { beaten: 0, processed: [], status: "ready" };
@@ -86,11 +111,13 @@ test("random draws avoid a Quick Match repeat and a season court sticks until th
   assert.equal(randomCourt(courts, "beach", () => 0), "moon");
   assert.equal(randomCourt(["beach"], "beach"), "beach");
   const old = parseSeason(JSON.stringify({ id: "b".repeat(32), kit: "Sunset", scores: [], titles: 0 }));
-  const assigned = assignSeasonCourt(old, courts, () => .99);
+  const assigned = { ...assignSeasonCourt(old, courts, () => .99), opponentJersey: "Mint Rally" };
   assert.equal(assigned.court, "rain");
   const resumed = parseSeason(JSON.stringify(assigned));
   assert.equal(assignSeasonCourt(resumed, courts, () => 0), resumed);
+  assert.equal(resumed.opponentJersey, "Mint Rally");
   const next = advanceSeason(resumed, resumed.id + ":0", [10, 4]);
+  assert.equal(next.opponentJersey, null);
   assert.equal(assignSeasonCourt(next, courts, () => 0).court, "beach");
   const run = { beaten: 0, processed: [], status: "playing", court: "moon" };
   assert.equal(advanceSurvival(run, "win", true).court, "moon");
