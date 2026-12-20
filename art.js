@@ -743,8 +743,11 @@ export function renderer(canvas, court = "beach") {
     const y = limit(hitY - 25, safeTop / scale + 23, height - 51);
     const entry = reduced ? 1 : Math.min(1, age / 58);
     const fade = reduced ? 1 : Math.min(1, (420 - age) / 115);
-    const color = team[hit.side];
-
+    const shirt = g.players[hit.side]?.kit?.shirt;
+    const jerseyColor = /^#[0-9a-f]{6}$/i.test(shirt) ? shirt : team[hit.side];
+    const rgb = Number.parseInt(jerseyColor.slice(1), 16);
+    const brightness = .2126 * (rgb >> 16) + .7152 * ((rgb >> 8) & 255) + .0722 * (rgb & 255);
+    const outline = brightness < 100 ? "#f5ebce" : ink;
     c.save();
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.translate(x - (power ? direction * 10 : 0) * (1 - entry), y + (power ? 0 : 8) * (1 - entry));
@@ -754,15 +757,10 @@ export function renderer(canvas, court = "beach") {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineJoin = "round";
+    const underline = power ? "M-55 8L54 4 35 14 -52 17 -43 14 -58 14Z" : "M-34 11Q-3 25 33 11Q16 23 -1 23Q-20 22 -34 11Z";
+    path(underline, jerseyColor, outline, power ? 2.4 : 2);
     c.strokeStyle = ink;
     if (power) {
-      const shirt = g.players[hit.side]?.kit?.shirt;
-      const jerseyColor = /^#[0-9a-f]{6}$/i.test(shirt) ? shirt : color;
-      const rgb = Number.parseInt(jerseyColor.slice(1), 16);
-      const brightness = .2126 * (rgb >> 16) + .7152 * ((rgb >> 8) & 255) + .0722 * (rgb & 255);
-      path("M-55 8L54 4 35 14 -52 17 -43 14 -58 14Z", jerseyColor,
-        brightness < 100 ? "#f5ebce" : ink, 2.4);
-      c.strokeStyle = ink;
       c.font = "italic 1000 29px system-ui";
       c.fillStyle = cream;
       c.lineWidth = 4;
@@ -777,7 +775,6 @@ export function renderer(canvas, court = "beach") {
         c.fillText(detail, 0, 23);
       }
     } else {
-      path("M-34 11Q-3 25 33 11Q16 23 -1 23Q-20 22 -34 11Z", color, ink, 2);
       c.font = "1000 27px system-ui";
       c.fillStyle = cream;
       c.lineWidth = 4;
