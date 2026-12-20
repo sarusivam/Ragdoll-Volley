@@ -350,13 +350,39 @@ export function renderer(canvas, court = "beach") {
     path("M-53 -10q30 -15 55 -7t51 -5 M-46 19q26 -12 48 -8t42 -7",null,"#c8dce0",3);
     path("M9 -52Q44 -10 7 51Q74 47 60 -38Z","#27365d66");
     c.restore();
-    terrain(269, "l98 -35 73 19 90 -48 68 33 95 -18 92 34 113 -51 83 43 91 -20 101 27 99 -46 117 48 80 -29H1200", 226, 380, "#62637e");
-    terrain(286, "Q150 227 321 273T663 268T979 255T1200 265", 265, H, "#9592a1");
-    terrain(334, "Q251 265 510 308T916 301T1200 293", 293, H, "#b9b4bc");
-    for(let i=0;i<68;i++){
-      const x=rnd()*W,y=289+rnd()*190,r=2+rnd()*(y-250)*.12;
-      oval(x,y+1,r,r*.21,"#d5cfd0"); oval(x,y,r,r*.2,"#95939f");
-      oval(x+r*.1,y+.7,r*.75,r*.11,"#aaa6b1");
+    terrain(258, "C128 256 163 228 294 233S474 266 601 255S755 225 881 234S1070 258 1200 247", 247, 380, "#62637e");
+    terrain(282, "C112 271 187 249 313 262S491 289 636 275S818 252 934 264S1096 281 1200 274", 274, H, "#888596");
+    const dust = c.createLinearGradient(0, 296, 0, H);
+    dust.addColorStop(0, "#aaa6af");
+    dust.addColorStop(1, "#bdb9c0");
+    terrain(316, "C171 307 291 291 433 304S652 326 809 310S1020 293 1200 307", 307, H, dust);
+
+    const craterRim = new Path2D("M-1 .05C-.98 -.47 -.64 -.91 -.18 -.98C.2 -1.02 .62 -.83 .86 -.54C1.04 -.33 1.07 .02 .94 .34C.82 .64 .49 .94 .07 .99C-.37 .99 -.75 .85 -.91 .52C-.99 .36 -1.03 .17 -1 .05Z");
+    function crater(x, y, radius) {
+      c.save();
+      c.translate(x, y);
+      c.scale(radius, radius * (.18 + .09 * (y - 325) / 155));
+      c.rotate((rnd() - .5) * .75);
+      c.globalAlpha = .58 + rnd() * .24;
+      oval(.13, .18, 1.18, 1.06, "#827d8e55");
+      const rim = c.createLinearGradient(-.85, -.9, .9, .88);
+      rim.addColorStop(0, "#d9d4d8");
+      rim.addColorStop(.54, "#b9b2be");
+      rim.addColorStop(1, "#797386");
+      c.fillStyle = rim;
+      c.fill(craterRim);
+      c.scale(.79, .72);
+      const bowl = c.createLinearGradient(-.65, -.8, .62, .83);
+      bowl.addColorStop(0, "#5d576e");
+      bowl.addColorStop(.48, "#8e8799");
+      bowl.addColorStop(1, "#c1bac5");
+      c.fillStyle = bowl;
+      c.fill(craterRim);
+      c.restore();
+    }
+    for (const [x, y, radius] of [[-85, 375, 58], [31, 341, 36], [168, 455, 51],
+      [294, 354, 29], [779, 450, 43], [1023, 337, 45], [1147, 393, 34], [1303, 355, 62]]) {
+      crater(x, y, radius);
     }
     // A small lander sits beyond the court boundary.
     c.save(); c.translate(105,272);
@@ -364,12 +390,13 @@ export function renderer(canvas, court = "beach") {
     path("M-16 -17l6 -8H9l7 8v10h-32Z","#d4b57d","#696774",1.5);
     rect(-7,-22,12,7,"#596e86"); path("M9 -24l4 -13m-4 2l8 -2",null,"#bdbbc9",2);
     c.restore();
-    for (const edge of [-sideMargin, W]) {
-      for (let i = 0; i < 36; i++) {
-        const x = edge + rnd() * sideMargin, y = 349 + rnd() * 130, r = 3 + rnd() * 12;
-        oval(x, y + 1, r, r * .21, "#d5cfd0");
-        oval(x, y, r, r * .2, "#95939f");
-      }
+    for (let i = 0; i < 105; i++) {
+      const x = -sideMargin + rnd() * sceneryWidth, y = 329 + rnd() * 151;
+      crater(x, y, 3 + rnd() ** 2 * (x < 0 || x > W ? 27 : 16));
+    }
+    for (let i = 0; i < 520; i++) {
+      const x = -sideMargin + rnd() * sceneryWidth, y = 326 + rnd() * 154;
+      oval(x, y, .5 + rnd() * 2.1, .35 + rnd() * .4, i % 3 ? "#766e8438" : "#eee9ec68");
     }
   } else {
     const sunset=c.createLinearGradient(0,0,0,315);
@@ -930,7 +957,9 @@ export function renderer(canvas, court = "beach") {
     const touchLayout = canvas.parentElement.classList.contains("touch-match");
     const hudTop = touchLayout && tutorial ? 104 : 78;
     const safeTop = Math.max(hudTop * scale, h * .115, (76 + 36 * scoreboardReveal) * scale);
-    const zoom = Math.min(w / W, (h-safeTop) / Math.max(1,H-g.ball.position.y+28));
+    const zoom = g.mode === "demo"
+      ? Math.min(w / W, h / H)
+      : Math.min(w / W, (h - safeTop) / Math.max(1, H - g.ball.position.y + 28));
     const left = (w - W * zoom) / 2;
     const top = h - H * zoom;
     c.setTransform(1, 0, 0, 1, 0, 0);
