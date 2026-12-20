@@ -1,8 +1,11 @@
-const pointSoundUrl = new URL("./assets/point-scored.mp3", import.meta.url);
+const sampleFiles = [
+  ["point", new URL("./assets/point-scored.mp3", import.meta.url), .65],
+  ["coin", new URL("./assets/coin-collected.mp3", import.meta.url), 1],
+];
 
 export function courtAudio() {
   let ctx, output, noise, breeze, windGain;
-  let pointBuffer, pointGain;
+  const samples = new Map();
   let windStrength, windLevel;
   const voices = new Set();
   let volume = 1;
@@ -21,17 +24,19 @@ export function courtAudio() {
       output = ctx.createGain();
       output.gain.value = 0.55 * volume;
       output.connect(ctx.destination);
-      pointGain = ctx.createGain();
-      pointGain.gain.value = 0.65;
-      pointGain.connect(output);
-      fetch(pointSoundUrl)
-        .then(response => {
-          if (!response.ok) throw new Error("Point sound failed to load");
-          return response.arrayBuffer();
-        })
-        .then(data => ctx.decodeAudioData(data))
-        .then(buffer => { pointBuffer = buffer; })
-        .catch(() => {});
+      for (const [event, url, level] of sampleFiles) {
+        const gain = ctx.createGain();
+        gain.gain.value = level;
+        gain.connect(output);
+        fetch(url)
+          .then(response => {
+            if (!response.ok) throw new Error(event + " sound failed to load");
+            return response.arrayBuffer();
+          })
+          .then(data => ctx.decodeAudioData(data))
+          .then(buffer => { samples.set(event, { buffer, gain }); })
+          .catch(() => {});
+      }
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -101,13 +106,16 @@ export function courtAudio() {
   function play(event, count) {
     if (ctx?.state !== "running" || volume === 0) return;
     const t = ctx.currentTime;
-    if (event === "point") {
-      if (!pointBuffer || voices.size >= 64) return;
+    const sample = samples.get(event);
+    if (sample) {
+      if (voices.size >= 64) return;
       const source = ctx.createBufferSource();
-      source.buffer = pointBuffer;
-      source.connect(pointGain);
+      source.buffer = sample.buffer;
+      source.connect(sample.gain);
       trackVoice(source);
       source.start(t);
+    } else if (event === "point") {
+      return;
     } else if (event === "countdown") {
       const pitch = 410 + (3 - count) * 48;
       tone(t, pitch, pitch * .72, .08, .21, "triangle", .004);
@@ -160,7 +168,7 @@ export function courtAudio() {
       if (windGain) {
         windGain.gain.cancelScheduledValues(ctx.currentTime);
         windGain.gain.value = 0;
-      windLevel = 0;
+        windLevel = 0;
       }
     }),
     pause: safe(() => ctx?.suspend().catch(() => {})) };

@@ -4,6 +4,18 @@ import { shopKits } from "../jerseys.js";
 import { applyResult, emptyCareer, openCareer, parseCareer } from "../career.js";
 import { buyJersey, challengeFor, claimReward, dailyId, rewardKit } from "../progression.js";
 
+test("testing unlocks work with zero coins and persist as owned jerseys", () => {
+  const disk = storage();
+  const store = openCareer(() => disk);
+  const unlock = data => buyJersey(data, rewardKit.id, true);
+  assert.equal(store.transact(buyJersey).status, "unaffordable");
+  assert.deepEqual(store.transact(unlock), { status: "saved", amount: 0 });
+  assert.equal(store.data.wallet.coins, 0);
+  const reloaded = openCareer(() => disk);
+  assert.ok(reloaded.data.wallet.kits.includes(rewardKit.id));
+  assert.equal(reloaded.transact(unlock).status, "owned");
+});
+
 const date = (day, hour = 12) => new Date(2026, 11, day, hour);
 const result = (id, start, fields = {}) => ({
   id, challengeId: dailyId(start), mode: "quick", difficulty: "easy", winner: 1, longest: 3,

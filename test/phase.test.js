@@ -3,11 +3,31 @@ import assert from "node:assert/strict";
 import Matter from "matter-js";
 import { Game, T } from "../physics.js";
 import { Clock } from "../flow.js";
-import { pointDisplay } from "../scoreboard.js";
+import { pointDisplay, scorePalette } from "../scoreboard.js";
+import { shopKits } from "../jerseys.js";
 import { FirstReturn } from "../tutorial.js";
 import { checkpoint, readCup, createCup, finishRound, homeKits } from "../tournament.js";
 import { botController } from "../bot.js";
 
+test("scoreboard palettes use the primary jersey color and keep text readable", () => {
+  assert.deepEqual(scorePalette({ shirt: "#191a22", trim: "#f4c45c" }, 1), {
+    paper: "#191a22", ink: "#ffffff", accent: "#f4c45c",
+  });
+  assert.equal(scorePalette({ shirt: "#effaff", trim: "#c2f4df" }, 0).accent, "#000000");
+  assert.equal(scorePalette({ trim: "#304a83" }, 0).paper, "#304a83");
+  assert.equal(scorePalette(undefined, 1).paper, "#a8def1");
+  const luminance = color => {
+    const parts = color.match(/[a-f0-9]{2}/gi).map(pair => Number.parseInt(pair, 16) / 255);
+    const linear = parts.map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+  };
+  for (const kit of shopKits) {
+    const { paper, ink } = scorePalette(kit, 0);
+    assert.equal(paper, kit.shirt);
+    const [dark, light] = [luminance(paper), luminance(ink)].sort((a, b) => a - b);
+    assert.ok((light + .05) / (dark + .05) >= 4.5, kit.name);
+  }
+});
 const idle = [{move:0}, {move:0}];
 test("tied match targets are isolated, results persist, new matches clear totals", () => {
   for (const mode of ["quick","local","bot","tournament","quick"]) {

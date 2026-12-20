@@ -2,6 +2,26 @@ import { T } from "./physics.js";
 
 const clamp = x => Math.min(1, Math.max(0, x));
 const smooth = x => { const t = clamp(x); return t * t * (3 - 2 * t); };
+const teamColors = ["#ffc47f", "#a8def1"];
+const isHexColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
+
+function luminance(hex) {
+  const rgb = Number.parseInt(hex.slice(1), 16);
+  const linear = byte => {
+    const channel = byte / 255;
+    return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+  };
+  return .2126 * linear(rgb >> 16) + .7152 * linear((rgb >> 8) & 255) + .0722 * linear(rgb & 255);
+}
+
+export function scorePalette(kit, side) {
+  const paper = isHexColor(kit?.shirt) ? kit.shirt : isHexColor(kit?.trim) ? kit.trim : teamColors[side];
+  const background = luminance(paper);
+  const ink = (background + .05) / .05 >= 1.05 / (background + .05) ? "#000000" : "#ffffff";
+  const trim = isHexColor(kit?.trim) ? luminance(kit.trim) : background;
+  const trimContrast = (Math.max(background, trim) + .05) / (Math.min(background, trim) + .05);
+  return { paper, ink, accent: trimContrast >= 2 ? kit.trim : ink };
+}
 
 export function pointDisplay(age, reduced) {
   if (age < 0 || age >= T.pointDelayMs) return { reveal: 0, strike: false, accent: false };
@@ -14,6 +34,7 @@ export function pointDisplay(age, reduced) {
 }
 
 export function createScoreboard(board) {
+  const sides = board.querySelectorAll(".score-side");
   const names = board.querySelectorAll(".score-name");
   const scores = board.querySelectorAll(".score-value");
   const status = board.querySelector(".score-status");
@@ -22,6 +43,16 @@ export function createScoreboard(board) {
   return game => {
     if (!game.competitive) return 0;
     let changed = previousGame !== game;
+    if (changed) {
+      for (const [side, panel] of sides.entries()) {
+        const { paper, ink, accent } = scorePalette(game.kits?.[side], side);
+        for (const element of [panel, names[side]]) {
+          element.style.setProperty("--score-paper", paper);
+          element.style.setProperty("--score-ink", ink);
+          element.style.setProperty("--score-accent", accent);
+        }
+      }
+    }
     for (const [i, numeral] of scores.entries()) {
       const name = game.names[i];
       const score = String(game.score[i]);

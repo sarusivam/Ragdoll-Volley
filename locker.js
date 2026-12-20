@@ -1,7 +1,7 @@
 import { gameStorage } from "./storage.js";
 import { homeKits } from "./tournament.js";
 import { shopKits, starterKits } from "./jerseys.js";
-import { buyJersey } from "./progression.js";
+import { buyJersey, unlimitedCoinsForTesting } from "./progression.js";
 import { coinAmount, walletCounter } from "./rewards-ui.js";
 
 function read(key, fallback) {
@@ -226,10 +226,10 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
     equipped.textContent = wearing ? "Equipped jersey" : "Previewing jersey";
     selection.textContent = "";
     const forSale = !unlocked.includes(kit);
-    const short = forSale ? Math.max(0, kit.price - careerStore.data.wallet.coins) : 0;
+    const short = forSale && !unlimitedCoinsForTesting ? Math.max(0, kit.price - careerStore.data.wallet.coins) : 0;
     action.textContent = wearing ? "Equipped" : !forSale ? "Equip jersey" :
-      short ? "Need " + short + " more coins" : "Buy";
-    if (forSale) {
+      unlimitedCoinsForTesting ? "Unlock for testing" : short ? "Need " + short + " more coins" : "Buy";
+    if (forSale && !unlimitedCoinsForTesting) {
       if (short) selection.append(coinAmount(kit.price));
       if (!short) action.append(" · ", coinAmount(kit.price));
     }
@@ -269,12 +269,13 @@ export function shopPanel(root, draw, side = 0, updateHomeWallet = () => {}) {
     const kit = previews[side];
     if (duo[side].kit === kit || (event.detail > 1 && performance.now() - lastBuy < 650)) return;
     if (!roster().includes(kit)) {
-      const outcome = careerStore.transact(data => buyJersey(data, kit.id));
+      const outcome = careerStore.transact(data => buyJersey(data, kit.id, unlimitedCoinsForTesting));
       if (outcome.status === "saved") {
         lastBuy = performance.now();
         filter = "Owned";
         shelf.scrollTop = 0;
-        receipt.textContent = "Jersey unlocked · −" + outcome.amount + " coins";
+        receipt.textContent = unlimitedCoinsForTesting ? "Jersey unlocked for testing" :
+          "Jersey unlocked · −" + outcome.amount + " coins";
         updateHomeWallet();
       } else if (outcome.status === "failed") {
         receipt.textContent = "Couldn’t save the purchase. Try again.";

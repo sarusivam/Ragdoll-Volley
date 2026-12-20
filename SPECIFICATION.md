@@ -6,7 +6,7 @@ Ragdoll Volley is a browser volleyball game for one player or two people sharing
 
 ## Run and verify
 
-Use Node.js 22. The static build uses JavaScript ES modules, Vite 6, Matter.js 0.20.0, Canvas 2D, HTML dialogs and Web Audio. The game generates artwork and synthesized audio locally and bundles an MP3 for the point-scored cue.
+Use Node.js 22. The static build uses JavaScript ES modules, Vite 6, Matter.js 0.20.0, Canvas 2D, HTML dialogs and Web Audio. The game generates artwork and synthesized audio locally and bundles MP3s for scoring and reward claims.
 
 | Command | Purpose |
 | --- | --- |
@@ -154,6 +154,8 @@ The completion bar counts earned entries from the six defined achievements. Exis
 Quick Match keeps Rematch, Change Court, and Home as the three actions. Quick Match, Classic, 2 Player and Cup results share the same stat tiles and achievement recap. Eligible solo modes show coins earned and the human side’s save and powered-winner counts. Local results show both players’ counts in left/right order. Results shows a compact daily progress line when the match advances a challenge. Full challenge details and claims are available in Progression. Newly unlocked emblems pop into the match recap with a brief team-color accent on the first presentation of Results. Reduced motion uses a steady highlight. Rematch or Next Round remains the primary action.
 
 ## Daily Challenge and coin rewards
+
+The testing build displays unlimited coins and unlocks shop jerseys through the normal purchase flow at zero cost. The wallet continues to record earned coins and keeps test-unlocked jerseys in the browser save.
 
 Progression offers one optional challenge per local calendar date. The rotation repeats Quick Match completion, five successful human diving saves, and ten qualifying returns in one rally, in that order, using the local date’s day number since January 1, 1970. Each date has a stable `daily:YYYY-MM-DD` ID.
 

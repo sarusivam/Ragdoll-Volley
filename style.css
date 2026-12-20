@@ -442,8 +442,11 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
 .score-side + .score-side, .result-score + .result-score { --team-paper: var(--player-two); }
 .score-side {
   padding: 5px 6px 8px;
-  background: #fff1cf;
-  box-shadow: inset 0 2px #fff8;
+  box-shadow: inset 0 2px #fff5;
+}
+.scoreboard :is(.score-side, .score-name) {
+  background: var(--score-paper, #fff1cf);
+  color: var(--score-ink, #123e43);
 }
 .score-side + .score-side { border-left: 2px solid #123e43; }
 .score-side::after {
@@ -452,7 +455,7 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   inset: auto 19% 4px;
   height: 3px;
   border-radius: 5px;
-  background: var(--team-paper);
+  background: var(--score-accent, var(--team-paper));
 }
 .score-value {
   font: italic 950 clamp(28px, 5.6vh, 38px)/1 system-ui, sans-serif;
@@ -485,10 +488,12 @@ dialog.locker:not(.shop),dialog.tournament {width:min(94vw,940px)}
   overflow-wrap: anywhere;
 }
 .score-name + .score-name { border-left: 2px solid #123e43; }
-.scoreboard[data-scoring="0"] :is(.score-side, .score-name):first-child { background: var(--player-one); }
-.scoreboard[data-scoring="1"] :is(.score-side, .score-name):last-child { background: var(--player-two); }
+.scoreboard[data-scoring="0"] :is(.score-side, .score-name):first-child,
+.scoreboard[data-scoring="1"] :is(.score-side, .score-name):last-child {
+  box-shadow: inset 0 0 0 2px var(--score-accent);
+}
 .scoreboard.strike[data-scoring="0"] .score-side:first-child,
-.scoreboard.strike[data-scoring="1"] .score-side:last-child { box-shadow: inset 0 0 0 3px #fff8; }
+.scoreboard.strike[data-scoring="1"] .score-side:last-child { box-shadow: inset 0 0 0 4px var(--score-accent); }
 
 dialog[data-panel=results] { width: min(92vw, 840px); }
 dialog.champion { outline: 4px solid var(--gold); }
