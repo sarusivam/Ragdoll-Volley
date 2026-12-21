@@ -23,7 +23,7 @@ Run `npm run dev -- --host 127.0.0.1 --port 5190 --strictPort` and open [the QA 
 
 ## Player paths
 
-- **First visit** starts a single interactive Beach feed. Move with A/D or the floating direction pad and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive and power lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
+- **First visit** starts a single interactive Beach feed. A desktop embed that opens without keyboard focus shows Click to play and holds the ball until the player activates the court or presses a movement key in the focused frame. Move with A/D or the floating direction pad and stand under the ball for an automatic return. A miss retries with one contextual hint. A real return opens the jump, dive and power lessons. Finishing saves the tutorial flag and starts one Quick Match. Skip returns Home, and Tutorial remains replayable.
 - **Home** gives Quick Match top billing and shows the first player's actual outfit and places the current coin balance beside the sound control. The dimmed and muted background demo uses bots, stays at a fixed zoom for the current viewport, and skips pickups, scoring, trails and celebrations.
 - **Quick Match** starts in one action with the saved Player 1 outfit and plays first to five. It draws an eligible court at random for each new match and rematch, skipping the last Quick court when alternatives exist. Change Court overrides the draw for one match without affecting the shared manual court preference. The adaptive bot starts each match at the saved estimate.
 - **Opponent jerseys** are drawn from the existing designs for each new bot matchup and fresh Rematch. The draw skips the human athlete’s jersey and the previous opponent jersey when alternatives are available. Restart and saved Cup or Season resumes reuse the matchup’s jersey. Jersey selection preserves each rival’s name, appearance and difficulty.
@@ -155,7 +155,7 @@ Quick Match keeps Rematch, Change Court, and Home as the three actions. Quick Ma
 
 ## Daily Challenge and coin rewards
 
-When a browser opens a save from before the end of coin testing, the wallet begins at zero. The next career save records the reset together with any newly earned coins. Existing jersey unlocks, claims, and match records carry over.
+New wallets start at zero. Existing saves carry forward their saved balance, jersey unlocks, claims, and match records.
 
 Progression offers one optional challenge per local calendar date. The rotation repeats Quick Match completion, five successful human diving saves, and ten qualifying returns in one rally, in that order, using the local date’s day number since January 1, 1970. Each date has a stable `daily:YYYY-MM-DD` ID.
 

@@ -72,9 +72,8 @@ export function parseCareer(raw) {
         !Array.isArray(data.processed) || !data.processed.every(id => typeof id === "string" && /^[\w%:-]{1,120}$/.test(id)) ||
         (data.cup != null && !validateCup(data.cup))) return emptyCareer();
     if (Object.hasOwn(data, "quickRating")) data.quickRating = quickRating(data.quickRating);
-    const wallet = parseRewards(data.wallet, data.unlocked);
-    if (data.coinBalanceReset !== true) wallet.coins = 0;
-    return { ...data, version: 2, coinBalanceReset: true, wallet };
+    // Keep the marker so earlier builds sharing this origin recognize the saved balance.
+    return { ...data, version: 2, coinBalanceReset: true, wallet: parseRewards(data.wallet, data.unlocked) };
   } catch {
     return emptyCareer();
   }

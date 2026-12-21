@@ -108,7 +108,9 @@ let cup = createCup(0);
 const coach = document.querySelector("#coach");
 const skip = document.querySelector("#skip-lesson");
 const keycap = document.querySelector("#lesson-key");
+const firstActivation = document.querySelector("#first-activation");
 let tutorial, lastLesson;
+let waitingForFirstFocus = false;
 const cueKeys = ["A", "D", "W", "S", "Space"];
 function controlCue(key) {
   return keyName(bindings[cueKeys.indexOf(key)]);
@@ -415,6 +417,8 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
     }
   }
   tutorial = first || mode === "tutorial" ? new Tutorial(g, true, supportsTouch()) : null;
+  waitingForFirstFocus = first && window.parent !== window && !supportsTouch() && !document.hasFocus();
+  firstActivation.hidden = !waitingForFirstFocus;
   lastLesson = null;
   coach.hidden = !tutorial;
   skip.textContent = "Skip tutorial";
@@ -428,7 +432,7 @@ function start(mode, difficulty = "normal", court = selectedCourt, versusIntro =
   updateScoreboard(g);
   touch.configure(mode === "local", powerSide, kits);
   syncTouchSurface();
-  if (!demo && (needsLandscape() || document.hidden)) pause();
+  if (!demo && !waitingForFirstFocus && (needsLandscape() || document.hidden)) pause();
 }
 function quick() {
   if (!home.hidden) start("quick", "easy", randomCourt(courtIds, lastQuickCourt));
@@ -1521,10 +1525,17 @@ screen.orientation?.addEventListener("change", resizeTouchSurface);
 
 if (supportsTouch()) updateTouchViewport();
 start(previewId !== null || read("tutorial") === "seen" ? "demo" : "first");
-window.addEventListener("blur", pause);
+function activateFirstFeed() {
+  if (!waitingForFirstFocus) return;
+  waitingForFirstFocus = false;
+  firstActivation.hidden = true;
+}
+firstActivation.onclick = activateFirstFeed;
+canvas.addEventListener("pointerdown", activateFirstFeed);
+window.addEventListener("blur", () => { if (!waitingForFirstFocus) pause(); });
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) pause(); });
 window.addEventListener("pagehide", () => { pause(); mirrorCup(career.flush()); });
-document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && !waitingForFirstFocus) pause(); });
 function unlockPointerAudio(event) {
   // Mouse activation arrives on press. Touch and pen activate on release.
   if (!clock.paused && (event.pointerType === "mouse") === (event.type === "pointerdown"))
@@ -1567,11 +1578,17 @@ window.addEventListener("keydown", e => {
   if (!gameKeys.has(e.code)) return;
   e.preventDefault();
   if (e.repeat || held.has(e.code)) return;
+  if (waitingForFirstFocus) {
+    const [left, right] = codes[0];
+    if (e.code !== left && e.code !== right) return;
+    activateFirstFeed();
+  }
   pressed.add(e.code);
   held.add(e.code);
 });
 window.addEventListener("keyup", e => held.delete(e.code));
 function simulate() {
+  if (waitingForFirstFocus) return;
   if (intro) {
     if (intro <= T.dt) skipIntro();
     else intro -= T.dt;

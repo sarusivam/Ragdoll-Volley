@@ -645,6 +645,7 @@ dialog[data-panel=tutorial] { width: min(620px, 94vw); }
 
 #coach { position: fixed; inset: 0; pointer-events: none; }
 #coach button { pointer-events: auto; }
+#first-activation { margin-top: 7px; padding: 7px 13px; font-size: 15px; }
 #skip-lesson { position: absolute; top: 10px; left: 99px; padding: 7px 12px; font-size: 13px; }
 .lesson-card {
   position: absolute;

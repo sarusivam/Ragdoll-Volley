@@ -4,21 +4,21 @@ import { shopKits } from "../jerseys.js";
 import { applyResult, emptyCareer, openCareer, parseCareer } from "../career.js";
 import { buyJersey, challengeFor, claimReward, dailyId, rewardKit } from "../progression.js";
 
-test("ending coin testing resets the old balance once and keeps progression", () => {
+test("pre-testing wallets keep earned coins and progression during an upgrade", () => {
   const { coinBalanceReset, ...oldSave } = emptyCareer();
   const id = dailyId(date(9));
   oldSave.unlocked = ["firstWin", "firstSave"];
   oldSave.processed = ["completed-match"];
-  oldSave.wallet = { coins: 315, daily: { [id]: 1 }, claims: ["achievement:firstWin"], kits: [rewardKit.id] };
+  oldSave.wallet = { coins: 95, daily: { [id]: 1 }, claims: ["achievement:firstWin"], kits: [rewardKit.id] };
   const disk = storage(JSON.stringify(oldSave));
   const store = openCareer(() => disk);
-  assert.deepEqual(store.data.wallet, { ...oldSave.wallet, coins: 0 });
+  assert.deepEqual(store.data.wallet, oldSave.wallet);
   assert.deepEqual(store.data.processed, oldSave.processed);
   assert.equal(store.transact(data => buyJersey(data, "mint-rally")).status, "unaffordable");
   assert.deepEqual(store.transact(data => claimReward(data, "achievement:firstSave")), { status: "saved", amount: 10 });
 
   const reloaded = openCareer(() => disk);
-  assert.equal(reloaded.data.wallet.coins, 10);
+  assert.equal(reloaded.data.wallet.coins, 105);
   assert.deepEqual(reloaded.data.wallet.kits, [rewardKit.id]);
   assert.equal(reloaded.transact(buyJersey).status, "owned");
 });
